@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace 'com.unyiltube'
-    compileSdk 37
+    compileSdk 36
 
     defaultConfig {
         applicationId 'com.unyiltube'
@@ -21,5 +21,5 @@ android {
 }
 
 dependencies {
-    implementation 'org.mozilla.geckoview:geckoview:162.0.20261204170453'
+    implementation 'org.mozilla.geckoview:geckoview:146.0.20251217121356'
 }
