@@ -254,11 +254,21 @@ public class MainActivity extends Activity {
         faders.setBackground(round(Color.rgb(20,26,36),10));shell.addView(faders,new LinearLayout.LayoutParams(-1,dp(268)));
         String[] labels={"SUB","LOW","MID","HIGH","AIR"};
         for(int i=0;i<5;i++){
+            final int faderIndex=i;
             final int bandIndex=Math.min(bands-1,Math.max(0,(int)Math.round(i*(bands-1)/4.0)));
+            // Simpan nilai setiap fader studio dengan kunci terpisah agar tidak tertimpa kontrol EQ lain.
+            int savedFader=Math.max(range[0],Math.min(range[1],prefs.getInt("studio_fader_"+faderIndex,levels[bandIndex])));
+            levels[bandIndex]=(short)savedFader;
+            try{eq.setBandLevel(bandIndex,(short)savedFader);}catch(Exception ignored){}
             LinearLayout slot=new LinearLayout(this);slot.setOrientation(1);slot.setGravity(Gravity.CENTER);
             TextView cap=label(labels[i],9,Color.LTGRAY,true);cap.setGravity(Gravity.CENTER);slot.addView(cap);
-            VerticalFader fader=new VerticalFader(range[0],range[1],levels[bandIndex],Color.rgb(0,190,255));
-            fader.setOnValueChanged(v->{levels[bandIndex]=(short)v;applyEq();prefs.edit().putInt("band_"+bandIndex,v).commit();});
+            VerticalFader fader=new VerticalFader(range[0],range[1],savedFader,Color.rgb(0,190,255));
+            fader.setOnValueChanged(v->{
+                levels[bandIndex]=(short)v;
+                applyEq();
+                // commit() menulis langsung sebelum pengguna keluar dari aplikasi.
+                prefs.edit().putInt("studio_fader_"+faderIndex,v).putInt("band_"+bandIndex,v).commit();
+            });
             slot.addView(fader,new LinearLayout.LayoutParams(dp(35),dp(218)));
             LinearLayout.LayoutParams sl=new LinearLayout.LayoutParams(0,-1,1);faders.addView(slot,sl);
         }
