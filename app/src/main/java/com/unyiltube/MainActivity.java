@@ -82,7 +82,7 @@ public class MainActivity extends Activity {
             visualizer.setCaptureSize(sizes[1]);
             visualizer.setDataCaptureListener(new Visualizer.OnDataCaptureListener(){
                 public void onWaveFormDataCapture(Visualizer v,byte[] data,int rate){}
-                public void onFftDataCapture(Visualizer v,byte[] fft,int rate,boolean playing){
+                public void onFftDataCapture(Visualizer v,byte[] fft,int rate){
                     if(fft==null || fft.length<8)return;
                     synchronized(spectrumBars){
                         for(int i=0;i<spectrumBars.length;i++){
