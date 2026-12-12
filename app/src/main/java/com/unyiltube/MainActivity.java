@@ -74,7 +74,7 @@ public class MainActivity extends Activity {
             settingsLocked=!settingsLocked;
             prefs.edit().putBoolean("settings_locked",settingsLocked).commit();
             applySettingsLock();
-            Toast.makeText(this,settingsLocked?"Semua kontrol dikunci":"Kontrol dibuka",Toast.LENGTH_SHORT).show();
+            Toast.makeText(this,settingsLocked?"Pengaturan terkunci, tombol ON/OFF tetap aktif":"Pengaturan dibuka",Toast.LENGTH_SHORT).show();
         });
         settingsLocked=prefs.getBoolean("settings_locked",false);
         TextView sub=label("PRO MUSIC EQUALIZER  •  BASS  •  3D AUDIO",12,Color.LTGRAY,true); sub.setPadding(dp(6),dp(4),0,dp(10)); root.addView(sub);
@@ -108,14 +108,20 @@ public class MainActivity extends Activity {
 
     private void applySettingsLock(){
         if(lockButton!=null)lockButton.setText(settingsLocked?"BUKA KUNCI":"KUNCI");
-        if(panel!=null)setTreeEnabled(panel,!settingsLocked);
+        if(panel!=null)setSettingsLocked(panel,settingsLocked);
     }
-    private void setTreeEnabled(View view,boolean enabled){
-        view.setEnabled(enabled);
+    // Kunci hanya pengaturan/slider/kurva. Switch ON/OFF tetap bisa disentuh.
+    private void setSettingsLocked(View view,boolean locked){
+        if(view instanceof Switch){
+            view.setEnabled(true);
+            return;
+        }
         if(view instanceof android.view.ViewGroup){
             android.view.ViewGroup group=(android.view.ViewGroup)view;
-            for(int i=0;i<group.getChildCount();i++)setTreeEnabled(group.getChildAt(i),enabled);
+            for(int i=0;i<group.getChildCount();i++)setSettingsLocked(group.getChildAt(i),locked);
         }
+        // Jangan matikan container agar Switch anak tetap menerima sentuhan.
+        if(!(view instanceof android.view.ViewGroup))view.setEnabled(!locked);
     }
     private static final int OVERLAY_PERMISSION_REQUEST=702;
     private void startOverlayService(){
