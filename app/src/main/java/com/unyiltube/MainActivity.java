@@ -299,6 +299,8 @@ public class MainActivity extends Activity {
                 applyEq();
                 // commit() menulis langsung sebelum pengguna keluar dari aplikasi.
                 prefs.edit().putInt("studio_fader_"+faderIndex,v).putInt("band_"+bandIndex,v).commit();
+                // SUB, LOW/BASS, dan MID ikut menaikkan penguatan volume saat fader dinaikkan.
+                if(faderIndex<=2)applyOutputGain();
             });
             slot.addView(fader,new LinearLayout.LayoutParams(dp(35),dp(218)));
             LinearLayout.LayoutParams sl=new LinearLayout.LayoutParams(0,-1,1);faders.addView(slot,sl);
@@ -740,7 +742,22 @@ public class MainActivity extends Activity {
     private void applyOutputGain(){
         if(loudnessEnhancer==null) loudnessEnhancer=AudioOverlayService.getLoudnessEnhancer();
         if(loudnessEnhancer==null)return;
-        try{int gainMb=powerBoostOn?Math.max(-1200,Math.min(600,gain*100)):0;loudnessEnhancer.setTargetGain(gainMb);loudnessEnhancer.setEnabled(powerBoostOn&&gainMb!=0);}catch(Exception ignored){}
+        try{
+            // Tambahan gain mengikuti posisi fader SUB, LOW/BASS, dan MID.
+            // Nilai fader positif memberi dorongan sampai maksimum +6 dB.
+            int linkedGainMb=0;
+            if(range!=null && range[1]>0){
+                int total=0;
+                for(int i=0;i<3;i++){
+                    int fader=prefs.getInt("studio_fader_"+i,0);
+                    total+=Math.max(0,Math.min(range[1],fader));
+                }
+                linkedGainMb=(int)Math.round((total/(3.0*range[1]))*600.0);
+            }
+            int gainMb=powerBoostOn?Math.max(-1200,Math.min(1200,gain*100+linkedGainMb)):0;
+            loudnessEnhancer.setTargetGain(gainMb);
+            loudnessEnhancer.setEnabled(powerBoostOn&&gainMb!=0);
+        }catch(Exception ignored){}
     }
     private void applyRange(int low,int high,int db){int safeDb=Math.max(-12,Math.min(12,db));String controlKey=null;if(low==20&&high==60)controlKey="control_sub_bass";else if(low==60&&high==250)controlKey="control_bass";else if(low==250&&high==4000)controlKey="control_mid";else if(low==4000&&high==20000)controlKey="control_treble";android.content.SharedPreferences.Editor save=prefs.edit();if(controlKey!=null){save.putInt(controlKey,safeDb);if(controlKey.equals("control_treble"))save.putInt("control_high",safeDb);}if(eq!=null){for(short i=0;i<bands;i++){int hz=eq.getCenterFreq(i)/1000;if(hz>=low&&hz<high){int v=Math.max(range[0],Math.min(range[1],safeDb*100));levels[i]=(short)v;try{eq.setBandLevel(i,(short)v);}catch(Exception ignored){}save.putInt("band_"+i,v);}}applyEq();}save.commit();}
     private TextView label(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setGravity(Gravity.CENTER_VERTICAL);return t;}
