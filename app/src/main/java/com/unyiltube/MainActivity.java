@@ -2,24 +2,31 @@ package com.unyiltube;
 
 import android.app.Activity;
 import android.os.Bundle;
-import android.view.View;
 import android.graphics.Color;
-import android.widget.LinearLayout;
-import android.widget.EditText;
-import android.widget.Button;
-import android.widget.TextView;
-import android.widget.SeekBar;
-import android.widget.ScrollView;
-import android.widget.Toast;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.view.View;
+import android.view.MotionEvent;
+import android.view.Gravity;
+import android.widget.*;
 import android.media.AudioManager;
 import android.media.audiofx.Equalizer;
 import android.media.audiofx.BassBoost;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 
 import org.mozilla.geckoview.GeckoRuntime;
 import org.mozilla.geckoview.GeckoSession;
 import org.mozilla.geckoview.GeckoView;
 
+import java.util.Locale;
+
 public class MainActivity extends Activity {
+    private static final int BG = Color.rgb(7, 13, 25);
+    private static final int CARD = Color.rgb(17, 28, 46);
+    private static final int GREEN = Color.rgb(30, 235, 91);
+    private static final int WHITE = Color.WHITE;
     private GeckoView browser;
     private GeckoSession session;
     private static GeckoRuntime runtime;
@@ -28,57 +35,64 @@ public class MainActivity extends Activity {
     private Equalizer equalizer;
     private BassBoost bassBoost;
     private LinearLayout audioPanel;
-    private boolean panelBuilt = false;
+    private TextView bandInfo;
     private short[] bandRange;
+    private short[] bandLevels;
+    private int bands;
+    private int gainDb = 0;
+    private int bassBoostValue = 0;
+    private boolean panelVisible = true;
 
-    private interface Change { void apply(int value); }
-
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        audioManager = (AudioManager)getSystemService(AUDIO_SERVICE);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.rgb(15, 23, 42));
+        root.setPadding(dp(10), dp(8), dp(10), dp(6));
+        root.setBackgroundColor(BG);
 
-        TextView logo = new TextView(this);
-        logo.setText("▶ UNYILTUBE");
-        logo.setTextColor(Color.WHITE);
-        logo.setTextSize(23);
-        logo.setPadding(16, 12, 16, 8);
-        root.addView(logo);
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView logo = label("▶  UNYIL", 23, WHITE, true);
+        TextView tube = label("TUBE", 23, Color.RED, true);
+        header.addView(logo);
+        header.addView(tube);
+        TextView status = label("  ● SIAP", 12, GREEN, true);
+        header.addView(status);
+        header.setPadding(dp(6), dp(4), dp(6), dp(8));
+        root.addView(header);
 
+        LinearLayout addressRow = new LinearLayout(this);
+        addressRow.setGravity(Gravity.CENTER_VERTICAL);
         address = new EditText(this);
         address.setSingleLine(true);
         address.setText("https://www.youtube.com");
-        address.setHint("Cari video atau alamat website");
-        address.setTextColor(Color.WHITE);
+        address.setTextColor(WHITE);
         address.setHintTextColor(Color.LTGRAY);
-        address.setPadding(14, 8, 14, 8);
-        root.addView(address);
-
-        Button go = new Button(this);
-        go.setText("BUKA WEBSITE");
-        root.addView(go);
+        address.setTextSize(13);
+        address.setPadding(dp(10), 0, dp(10), 0);
+        address.setBackground(round(CARD, 14));
+        addressRow.addView(address, new LinearLayout.LayoutParams(0, dp(46), 1));
+        Button go = button("BUKA", GREEN);
+        addressRow.addView(go, new LinearLayout.LayoutParams(dp(78), dp(46)));
+        root.addView(addressRow);
 
         browser = new GeckoView(this);
-        root.addView(browser, new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        root.addView(browser, new LinearLayout.LayoutParams(-1, 0, 1.15f));
 
-        Button audioToggle = new Button(this);
-        audioToggle.setText("PENGATURAN AUDIO");
-        root.addView(audioToggle);
+        Button toggle = button("♫  PENGATURAN AUDIO  ⌃", Color.rgb(35, 70, 115));
+        LinearLayout.LayoutParams toggleParams = new LinearLayout.LayoutParams(-1, dp(46));
+        toggleParams.topMargin = dp(7);
+        root.addView(toggle, toggleParams);
 
-        ScrollView scroll = new ScrollView(this);
+        ScrollView panelScroll = new ScrollView(this);
+        panelScroll.setFillViewport(true);
         audioPanel = new LinearLayout(this);
         audioPanel.setOrientation(LinearLayout.VERTICAL);
-        audioPanel.setPadding(12, 8, 12, 12);
-        audioPanel.setBackgroundColor(Color.rgb(24, 35, 54));
-        audioPanel.setVisibility(View.GONE);
-        scroll.addView(audioPanel);
-        root.addView(scroll, new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, 230));
+        audioPanel.setPadding(dp(4), dp(8), dp(4), dp(12));
+        panelScroll.addView(audioPanel);
+        root.addView(panelScroll, new LinearLayout.LayoutParams(-1, 0, 1.15f));
 
         setContentView(root);
 
@@ -87,128 +101,220 @@ public class MainActivity extends Activity {
         session.open(runtime);
         browser.setSession(session);
         session.loadUri("https://www.youtube.com");
-
         go.setOnClickListener(v -> bukaWebsite());
-        address.setOnEditorActionListener((v, action, event) -> {
-            bukaWebsite();
-            return true;
+        address.setOnEditorActionListener((v, action, event) -> { bukaWebsite(); return true; });
+        toggle.setOnClickListener(v -> {
+            panelVisible = !panelVisible;
+            panelScroll.setVisibility(panelVisible ? View.VISIBLE : View.GONE);
+            toggle.setText(panelVisible ? "♫  PENGATURAN AUDIO  ⌃" : "♫  PENGATURAN AUDIO  ⌄");
         });
-        audioToggle.setOnClickListener(v -> {
-            if (!panelBuilt) buildAudioPanel();
-            audioPanel.setVisibility(audioPanel.getVisibility() == View.VISIBLE
-                ? View.GONE : View.VISIBLE);
-        });
+        buildAudioPanel();
     }
 
     private void bukaWebsite() {
         String text = address.getText().toString().trim();
         if (text.isEmpty()) return;
-        if (text.contains(" ") || !text.contains(".")) {
-            text = "https://www.google.com/search?q=" + android.net.Uri.encode(text);
-        } else if (!text.startsWith("http://") && !text.startsWith("https://")) {
-            text = "https://" + text;
-        }
+        if (text.contains(" ") || !text.contains(".")) text = "https://www.google.com/search?q=" + android.net.Uri.encode(text);
+        else if (!text.startsWith("http://") && !text.startsWith("https://")) text = "https://" + text;
         session.loadUri(text);
     }
 
     private void buildAudioPanel() {
-        panelBuilt = true;
-        addLabel("EFEK AUDIO ANDROID");
+        audioPanel.removeAllViews();
+        addSectionTitle("PENGATURAN AUDIO");
         try {
-            // Sesi 0 meminta efek pada output mix; Android/perangkat boleh menolak.
             equalizer = new Equalizer(0, 0);
             equalizer.setEnabled(true);
             bandRange = equalizer.getBandLevelRange();
-            int bands = equalizer.getNumberOfBands();
-            addLabel("Equalizer tersedia: " + bands + " band pada HP ini");
-            addLabel("Geser tiap frekuensi untuk mengatur suara:");
-            for (short i = 0; i < bands; i++) {
-                final short band = i;
-                int frequency = equalizer.getCenterFreq(band) / 1000;
-                addSlider(frequency + " Hz", bandRange[0], bandRange[1],
-                    equalizer.getBandLevel(band),
-                    value -> setBand(band, value));
-            }
+            bands = equalizer.getNumberOfBands();
+            bandLevels = new short[bands];
+            for (short i = 0; i < bands; i++) bandLevels[i] = equalizer.getBandLevel(i);
+            addSlider("Gain / Preamp", -12, 12, 0, value -> {
+                gainDb = value;
+                applyGain();
+            }, " dB");
+            addSlider("Sub Bass", -12, 12, 0, value -> applyRange(20, 60, value), " dB");
+            addSlider("Bass", -12, 12, 0, value -> applyRange(60, 250, value), " dB");
+            addSlider("Mid", -12, 12, 0, value -> applyRange(250, 4000, value), " dB");
+            addSlider("Treble", -12, 12, 0, value -> applyRange(4000, 20000, value), " dB");
+            bandInfo = label("Equalizer HP: " + bands + " band tersedia", 12, Color.LTGRAY, false);
+            audioPanel.addView(bandInfo);
+            addVerticalBands();
         } catch (Exception e) {
-            addLabel("Equalizer sistem tidak tersedia atau ditolak oleh HP.");
+            audioPanel.addView(label("Equalizer sistem tidak tersedia pada HP ini.", 13, Color.YELLOW, false));
         }
 
         try {
             bassBoost = new BassBoost(0, 0);
             bassBoost.setEnabled(true);
             addSlider("Bass Boost", 0, 1000, 0, value -> {
-                try { bassBoost.setStrength((short) value); }
-                catch (Exception ignored) { }
-            });
+                bassBoostValue = value;
+                try { if (bassBoost != null) bassBoost.setStrength((short)value); } catch (Exception ignored) {}
+            }, "%");
         } catch (Exception e) {
-            addLabel("Bass Boost tidak didukung perangkat.");
+            audioPanel.addView(label("Bass Boost tidak didukung perangkat.", 12, Color.LTGRAY, false));
         }
 
-        int maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-        int currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
-        addSlider("Volume media perangkat", 0, maxVolume, currentVolume,
-            value -> audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, value, 0));
+        int max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        int current = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
+        addSlider("Volume Media", 0, max, current, value ->
+            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, value, 0),
+            " / " + max);
 
-        addLabel("Gain, Sub Bass, Bass, Mid, Treble dapat diatur melalui band frekuensi di atas.");
-        addLabel("32 band dan Compressor belum tersedia secara konsisten pada efek bawaan Android.");
-        addLabel("Efek sesi 0 mungkin tidak memproses audio GeckoView di semua HP dan dapat memengaruhi aplikasi lain.");
+        LinearLayout note = new LinearLayout(this);
+        note.setOrientation(LinearLayout.VERTICAL);
+        note.setPadding(dp(12), dp(10), dp(12), dp(10));
+        note.setBackground(round(Color.rgb(8, 55, 43), 14));
+        note.addView(label("COMPRESSOR / LIMITER", 14, GREEN, true));
+        note.addView(label("Belum didukung secara konsisten oleh efek audio bawaan Android, jadi belum diaktifkan agar tidak menampilkan kontrol palsu.", 11, Color.LTGRAY, false));
+        audioPanel.addView(note);
+        audioPanel.addView(label("Catatan: jumlah band mengikuti kemampuan HP. Efek audio sistem mungkin tidak memproses suara GeckoView pada semua perangkat.", 11, Color.LTGRAY, false));
+    }
+
+    private void addVerticalBands() {
+        if (bands <= 0) return;
+        HorizontalScrollView horizontal = new HorizontalScrollView(this);
+        horizontal.setHorizontalScrollBarEnabled(true);
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.BOTTOM);
+        row.setPadding(dp(5), dp(8), dp(5), dp(4));
+        for (short i = 0; i < bands; i++) {
+            final short band = i;
+            int hz = equalizer.getCenterFreq(band) / 1000;
+            LinearLayout cell = new LinearLayout(this);
+            cell.setOrientation(LinearLayout.VERTICAL);
+            cell.setGravity(Gravity.CENTER);
+            TextView val = label("0", 10, WHITE, false);
+            VerticalFader fader = new VerticalFader(this, bandRange[0], bandRange[1], bandLevels[i]);
+            fader.setOnValueChanged(value -> {
+                setBand(band, value);
+                val.setText(String.valueOf(value / 100) + "dB");
+                bandLevels[band] = (short)value;
+            });
+            cell.addView(val);
+            cell.addView(fader, new LinearLayout.LayoutParams(dp(25), dp(132)));
+            TextView freq = label(hz >= 1000 ? String.format(Locale.US, "%.1fk", hz / 1000f) : hz + "", 9, Color.LTGRAY, false);
+            cell.addView(freq);
+            row.addView(cell, new LinearLayout.LayoutParams(dp(39), -2));
+        }
+        horizontal.addView(row);
+        audioPanel.addView(horizontal);
+    }
+
+    private void applyGain() {
+        if (equalizer == null || bandLevels == null) return;
+        for (short i = 0; i < bands; i++) {
+            int value = Math.max(bandRange[0], Math.min(bandRange[1], bandLevels[i] + gainDb * 100));
+            try { equalizer.setBandLevel(i, (short)value); } catch (Exception ignored) {}
+        }
+    }
+
+    private void applyRange(int lowHz, int highHz, int db) {
+        if (equalizer == null) return;
+        for (short i = 0; i < bands; i++) {
+            int hz = equalizer.getCenterFreq(i) / 1000;
+            if (hz >= lowHz && hz < highHz) {
+                int value = Math.max(bandRange[0], Math.min(bandRange[1], db * 100));
+                setBand(i, value);
+                bandLevels[i] = (short)value;
+            }
+        }
     }
 
     private void setBand(short band, int value) {
-        if (equalizer == null) return;
-        try { equalizer.setBandLevel(band, (short) value); }
-        catch (Exception ignored) { }
+        try { if (equalizer != null) equalizer.setBandLevel(band, (short)value); } catch (Exception ignored) {}
     }
 
-    private void addLabel(String text) {
-        TextView label = new TextView(this);
-        label.setText(text);
-        label.setTextColor(Color.WHITE);
-        label.setTextSize(13);
-        label.setPadding(4, 8, 4, 4);
-        audioPanel.addView(label);
-    }
-
-    private void addSlider(String name, int min, int max, int initial, Change change) {
-        TextView label = new TextView(this);
-        label.setText(name + ": " + initial);
-        label.setTextColor(Color.WHITE);
-        audioPanel.addView(label);
-
+    private void addSlider(String name, int min, int max, int initial, ValueChange change, String suffix) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(11), dp(7), dp(11), dp(5));
+        card.setBackground(round(CARD, 12));
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
+        cp.bottomMargin = dp(5);
+        audioPanel.addView(card, cp);
+        TextView title = label(name + "   " + initial + suffix, 13, WHITE, true);
+        card.addView(title);
         SeekBar seek = new SeekBar(this);
         seek.setMax(Math.max(1, max - min));
         seek.setProgress(Math.max(0, Math.min(max - min, initial - min)));
-        audioPanel.addView(seek);
+        seek.setProgressTintList(android.content.res.ColorStateList.valueOf(GREEN));
+        card.addView(seek);
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
-                int value = progress + min;
-                label.setText(name + ": " + value);
-                if (fromUser) change.apply(value);
+            public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                int value = p + min;
+                title.setText(name + "   " + value + suffix);
+                if (fromUser) change.changed(value);
             }
-            @Override public void onStartTrackingTouch(SeekBar bar) { }
-            @Override public void onStopTrackingTouch(SeekBar bar) { }
+            public void onStartTrackingTouch(SeekBar s) {}
+            public void onStopTrackingTouch(SeekBar s) {}
         });
     }
 
-    @Override
-    protected void onDestroy() {
-        if (equalizer != null) {
-            try { equalizer.setEnabled(false); equalizer.release(); } catch (Exception ignored) { }
-            equalizer = null;
+    private void addSectionTitle(String text) {
+        TextView t = label("🎚  " + text, 18, WHITE, true);
+        t.setPadding(dp(7), dp(5), dp(7), dp(9));
+        audioPanel.addView(t);
+    }
+    private TextView label(String text, int size, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(text); t.setTextSize(size); t.setTextColor(color);
+        if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        return t;
+    }
+    private Button button(String text, int color) {
+        Button b = new Button(this); b.setText(text); b.setTextColor(WHITE);
+        b.setTextSize(12); b.setAllCaps(false); b.setBackground(round(color, 13));
+        return b;
+    }
+    private GradientDrawable round(int color, int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color); d.setCornerRadius(dp(radius));
+        d.setStroke(dp(1), Color.rgb(48, 68, 96)); return d;
+    }
+    private int dp(float value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
+    private interface ValueChange { void changed(int value); }
+
+    private class VerticalFader extends View {
+        private final Paint paint = new Paint(3);
+        private final int min, max;
+        private int value;
+        private java.util.function.IntConsumer listener;
+        VerticalFader(android.content.Context c, int min, int max, int initial) {
+            super(c); this.min=min; this.max=max; this.value=initial;
+            setLayerType(View.LAYER_TYPE_SOFTWARE, null);
         }
-        if (bassBoost != null) {
-            try { bassBoost.setEnabled(false); bassBoost.release(); } catch (Exception ignored) { }
-            bassBoost = null;
+        void setOnValueChanged(java.util.function.IntConsumer l) { listener=l; }
+        protected void onDraw(Canvas c) {
+            super.onDraw(c);
+            float cx=getWidth()/2f, top=dp(7), bottom=getHeight()-dp(7);
+            paint.setColor(Color.rgb(48, 62, 84)); paint.setStrokeWidth(dp(7)); paint.setStrokeCap(Paint.Cap.ROUND);
+            c.drawLine(cx, top, cx, bottom, paint);
+            float ratio=(float)(value-min)/Math.max(1,max-min);
+            float y=bottom-ratio*(bottom-top);
+            paint.setColor(GREEN); c.drawLine(cx, y, cx, bottom, paint);
+            paint.setColor(WHITE); c.drawCircle(cx,y,dp(7),paint);
         }
-        super.onDestroy();
+        public boolean onTouchEvent(MotionEvent e) {
+            if (e.getAction()==MotionEvent.ACTION_DOWN || e.getAction()==MotionEvent.ACTION_MOVE || e.getAction()==MotionEvent.ACTION_UP) {
+                float top=dp(7), bottom=getHeight()-dp(7);
+                float ratio=1f-Math.max(0f,Math.min(1f,(e.getY()-top)/(bottom-top)));
+                value=min+Math.round(ratio*(max-min));
+                if(listener!=null) listener.accept(value);
+                invalidate(); return true;
+            }
+            return true;
+        }
     }
 
-    @Override
-    public void onBackPressed() {
-        if (session != null && session.getNavigationDelegate() != null) {
-            session.goBack();
-        } else {
-            super.onBackPressed();
-        }
+    @Override protected void onDestroy() {
+        if (equalizer != null) { try { equalizer.setEnabled(false); equalizer.release(); } catch (Exception ignored) {} equalizer=null; }
+        if (bassBoost != null) { try { bassBoost.setEnabled(false); bassBoost.release(); } catch (Exception ignored) {} bassBoost=null; }
+        super.onDestroy();
+    }
+    @Override public void onBackPressed() {
+        if (session != null && session.getNavigationDelegate() != null) session.goBack();
+        else super.onBackPressed();
     }
 }
