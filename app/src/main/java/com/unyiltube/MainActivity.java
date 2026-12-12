@@ -163,9 +163,7 @@ public class MainActivity extends Activity {
                 prefs.edit().putInt("band_"+band,v).apply();
             });
         graphViews.add(graph);
-        card.addView(graph,new LinearLayout.LayoutParams(-1,dp(210)));
-        TextView rangeLabel=label("20 Hz                                      FREKUENSI                                      20 kHz",9,Color.LTGRAY,false);
-        rangeLabel.setGravity(Gravity.CENTER); card.addView(rangeLabel);
+        card.addView(graph,new LinearLayout.LayoutParams(-1,dp(248)));
     }
 
     private class MountainEqView extends View{
@@ -179,13 +177,31 @@ public class MainActivity extends Activity {
             super(MainActivity.this); this.values=values;this.positions=positions;this.min=min;this.max=max;this.lineColor=color;this.changed=changed;
             setLayerType(View.LAYER_TYPE_SOFTWARE,null);
         }
-        private float xFor(int i){float pad=dp(18);return pad+(getWidth()-2*pad)*positions[i];}
-        private float yFor(int v){float top=dp(16),bottom=getHeight()-dp(18);return bottom-(float)(v-min)/Math.max(1,max-min)*(bottom-top);}
+        private float xFor(int i){float left=dp(39),right=getWidth()-dp(8);return left+(right-left)*positions[i];}
+        private float yFor(int v){float top=dp(18),bottom=getHeight()-dp(38);return bottom-(float)(v-min)/Math.max(1,max-min)*(bottom-top);}
         protected void onDraw(Canvas c){
             super.onDraw(c);
-            float left=dp(18),right=getWidth()-dp(18),top=dp(16),bottom=getHeight()-dp(18);
-            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(1));paint.setColor(Color.rgb(43,61,83));
-            for(int n=0;n<5;n++){float y=top+(bottom-top)*n/4f;c.drawLine(left,y,right,y,paint);}
+            float left=dp(39),right=getWidth()-dp(8),top=dp(18),bottom=getHeight()-dp(38);
+            paint.setTextSize(dp(9));paint.setTypeface(Typeface.DEFAULT_BOLD);paint.setTextAlign(Paint.Align.RIGHT);paint.setColor(Color.LTGRAY);
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(1));
+            for(int n=0;n<5;n++){
+                float y=top+(bottom-top)*n/4f;
+                paint.setColor(Color.rgb(43,61,83));c.drawLine(left,y,right,y,paint);
+                int db=(int)Math.round((max-(max-min)*n/4.0)/100.0);
+                paint.setStyle(Paint.Style.FILL);paint.setColor(Color.LTGRAY);
+                c.drawText((db>0?"+":"")+db,left-dp(5),y+dp(3),paint);
+                paint.setStyle(Paint.Style.STROKE);
+            }
+            String[] freqLabels={"20","50","100","200","500","1k","2k","5k","10k","20k"};
+            double[] freqValues={20,50,100,200,500,1000,2000,5000,10000,20000};
+            paint.setStyle(Paint.Style.FILL);paint.setTextAlign(Paint.Align.CENTER);paint.setTextSize(dp(8));paint.setColor(Color.LTGRAY);
+            for(int i=0;i<freqValues.length;i++){
+                float x=left+(float)(Math.log(freqValues[i]/20.0)/Math.log(1000.0))*(right-left);
+                c.drawLine(x,top,x,bottom,paint);
+                c.drawText(freqLabels[i],x,getHeight()-dp(20),paint);
+            }
+            paint.setTextAlign(Paint.Align.LEFT);paint.setTextSize(dp(8));c.drawText("dB",dp(2),dp(11),paint);
+            paint.setTextAlign(Paint.Align.RIGHT);c.drawText("Hz",right,getHeight()-dp(5),paint);
             if(values.length==0)return;
             synchronized(spectrumBars){
                 float barWidth=(right-left)/spectrumBars.length;
@@ -211,8 +227,8 @@ public class MainActivity extends Activity {
             }
         }
         public boolean onTouchEvent(MotionEvent e){
-            float pad=dp(18),usable=Math.max(1,getWidth()-2*pad);
-            float top=dp(16),bottom=getHeight()-dp(18);
+            float pad=dp(39),usable=Math.max(1,getWidth()-dp(47));
+            float top=dp(18),bottom=getHeight()-dp(38);
             if(e.getAction()==MotionEvent.ACTION_DOWN){
                 getParent().requestDisallowInterceptTouchEvent(true);
                 active=0;float best=Float.MAX_VALUE;
