@@ -48,14 +48,15 @@ public class MainActivity extends Activity {
     private MediaPlayer samplePlayer;
     private TextToSpeech sampleTts;
     private boolean sampleTtsReady=false;
+    private int pendingSampleSlot=-1;
     private int selectedSampleSlot=0;
     private static final int SAMPLE_PICK_REQUEST=811;
     private final String[] sampleNames={"KETAWA BOCIL","SAYA AKAN LAWAN","KETAWA SERAM","HIHU","SUARA KENTUT","THANK YOU"};
     private final java.util.ArrayList<MountainEqView> graphViews=new java.util.ArrayList<>();
     private LinearLayout panel, strip;
     private short[] range, levels;
-    private static final int EQ_POINTS=10;
-    private static final int[] EQ_FREQS={20,50,100,200,500,1000,2000,5000,10000,20000};
+    private static final int EQ_POINTS=16;
+    private static final int[] EQ_FREQS={20,31,63,125,250,500,1000,2000,3000,4000,6000,8000,10000,12500,16000,20000};
     private short[] eqCurve;
     private float[] eqPositions;
     private short bands;
@@ -69,7 +70,12 @@ public class MainActivity extends Activity {
         prefs=getSharedPreferences("unyilaudio_settings",MODE_PRIVATE);
         sampleTts=new TextToSpeech(this,status->{
             sampleTtsReady=(status==TextToSpeech.SUCCESS);
-            if(sampleTtsReady) sampleTts.setLanguage(new Locale("id","ID"));
+            if(sampleTtsReady){
+                int languageResult=sampleTts.setLanguage(new Locale("id","ID"));
+                if(languageResult==TextToSpeech.LANG_MISSING_DATA || languageResult==TextToSpeech.LANG_NOT_SUPPORTED)
+                    sampleTts.setLanguage(Locale.getDefault());
+                if(pendingSampleSlot>=0){int slot=pendingSampleSlot;pendingSampleSlot=-1;runOnUiThread(()->playBuiltInSample(slot));}
+            }
         });
         // Layout landscape tiga kolom: EQ kiri, YouTube tengah, Sample Pad kanan.
         LinearLayout root=new LinearLayout(this);
@@ -241,7 +247,9 @@ public class MainActivity extends Activity {
     // Pengguna tetap dapat mengganti setiap tombol dengan rekaman sendiri melalui PILIH.
     private void playBuiltInSample(int slot){
         if(!sampleTtsReady || sampleTts==null){
-            Toast.makeText(this,"Mesin suara HP sedang disiapkan. Coba lagi sebentar.",Toast.LENGTH_SHORT).show();
+            pendingSampleSlot=slot;
+            Toast.makeText(this,"Menyiapkan suara Sample Pad...",Toast.LENGTH_SHORT).show();
+            if(sampleTts==null){sampleTtsReady=false;sampleTts=new TextToSpeech(this,status->{sampleTtsReady=(status==TextToSpeech.SUCCESS);if(sampleTtsReady){sampleTts.setLanguage(new Locale("id","ID"));int queued=pendingSampleSlot;pendingSampleSlot=-1;if(queued>=0)runOnUiThread(()->playBuiltInSample(queued));}});}
             return;
         }
         stopSample();
@@ -368,7 +376,7 @@ public class MainActivity extends Activity {
                 eqPositions[i]=prefs.getFloat("eq_x_"+i,def);
             }
             // Pulihkan level band tersimpan; jangan timpa dengan kurva awal saat aplikasi dibuka.
-            panel.addView(label("10-BAND GRAPHIC EQUALIZER",16,WHITE,true));
+            panel.addView(label("16-BAND GRAPHIC EQUALIZER",16,WHITE,true));
             panel.addView(label("Satu grafik untuk audio kiri dan kanan (L + R)",11,Color.LTGRAY,false));
             addStudioConsole();
             addEffectSwitches();
@@ -526,7 +534,14 @@ public class MainActivity extends Activity {
     private void applyPreset(int preset){
         if(eqCurve==null||range==null)return;
         int[] curve=presetCurves[Math.max(0,Math.min(23,preset))];
-        for(int i=0;i<EQ_POINTS;i++){int v=curve[i]*100;eqCurve[i]=(short)Math.max(range[0],Math.min(range[1],v));prefs.edit().putInt("eq_point_"+i,eqCurve[i]).apply();}
+        for(int i=0;i<EQ_POINTS;i++){
+            float pos=(float)i*(curve.length-1)/(EQ_POINTS-1);
+            int lo=(int)Math.floor(pos), hi=Math.min(curve.length-1,lo+1);
+            float frac=pos-lo;
+            int v=Math.round((curve[lo]*(1f-frac)+curve[hi]*frac)*100f);
+            eqCurve[i]=(short)Math.max(range[0],Math.min(range[1],v));
+            prefs.edit().putInt("eq_point_"+i,eqCurve[i]).apply();
+        }
         updateLevelsFromCurve();applyEq();for(MountainEqView g:graphViews)g.invalidate();
     }
     private void addSpatialEffects(){
