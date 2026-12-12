@@ -13,13 +13,10 @@ import android.media.AudioManager;
 import android.media.audiofx.Equalizer;
 import android.media.audiofx.BassBoost;
 import android.media.audiofx.LoudnessEnhancer;
-import android.media.audiofx.Visualizer;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.content.SharedPreferences;
 import android.content.Intent;
-import android.net.Uri;
-import android.provider.Settings;
 import android.os.Build;
 import java.util.Locale;
 
@@ -30,7 +27,6 @@ public class MainActivity extends Activity {
     private Equalizer eq;
     private BassBoost bassBoost;
     private LoudnessEnhancer loudnessEnhancer;
-    private final float[] spectrumBars=new float[32];
     private final java.util.ArrayList<MountainEqView> graphViews=new java.util.ArrayList<>();
     private LinearLayout panel, strip;
     private short[] range, levels;
@@ -56,31 +52,7 @@ public class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this); panel=new LinearLayout(this); panel.setOrientation(1); panel.setPadding(dp(3),dp(5),dp(3),dp(14)); scroll.addView(panel);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1)); setContentView(root);
         buildMixer();
-        requestSpectrumPermissionAndStart();
-        requestOverlayAndStart();
-    }
-    private static final int OVERLAY_PERMISSION_REQUEST=702;
-    private void requestOverlayAndStart(){
-        if(Build.VERSION.SDK_INT>=23 && !Settings.canDrawOverlays(this)){
-            Intent permission=new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName()));
-            startActivityForResult(permission,OVERLAY_PERMISSION_REQUEST);
-        } else startOverlayService();
-    }
-    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
-        super.onActivityResult(requestCode,resultCode,data);
-        if(requestCode==OVERLAY_PERMISSION_REQUEST){
-            if(Build.VERSION.SDK_INT<23 || Settings.canDrawOverlays(this)) startOverlayService();
-            else Toast.makeText(this,"Aktifkan izin tampil di atas aplikasi untuk spektrum overlay.",Toast.LENGTH_LONG).show();
-        }
-    }
-    private void requestSpectrumPermissionAndStart(){
-        if(Build.VERSION.SDK_INT>=23 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
-            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},701);
-        } else startOverlayService();
-    }
-    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){
-        super.onRequestPermissionsResult(requestCode,permissions,grantResults);
-        if(requestCode==701 && grantResults.length>0 && grantResults[0]==android.content.pm.PackageManager.PERMISSION_GRANTED) startOverlayService();
+        startOverlayService();
     }
     private void startOverlayService(){
         Intent i=new Intent(this,AudioOverlayService.class);
@@ -228,17 +200,6 @@ public class MainActivity extends Activity {
             paint.setTextAlign(Paint.Align.LEFT);paint.setTextSize(dp(8));c.drawText("dB",dp(2),dp(11),paint);
             paint.setTextAlign(Paint.Align.RIGHT);c.drawText("Hz",right,getHeight()-dp(5),paint);
             if(values.length==0)return;
-            synchronized(spectrumBars){
-                float barWidth=(right-left)/spectrumBars.length;
-                for(int i=0;i<spectrumBars.length;i++){
-                    float h=spectrumBars[i]*(bottom-top)*0.34f;
-                    paint.setStyle(Paint.Style.FILL);
-                    paint.setColor(rgb[i%rgb.length]);
-                    paint.setAlpha(185);
-                    float x=left+i*barWidth+dp(1);
-                    c.drawRoundRect(x,bottom-h,x+Math.max(dp(2),barWidth-dp(2)),bottom,dp(2),dp(2),paint);
-                }
-            }
             android.graphics.Path curve=new android.graphics.Path();
             curve.moveTo(xFor(0),yFor(values[0]));
             for(int i=1;i<values.length;i++)curve.lineTo(xFor(i),yFor(values[i]));
