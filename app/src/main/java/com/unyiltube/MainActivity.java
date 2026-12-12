@@ -30,6 +30,8 @@ public class MainActivity extends Activity {
     private LinearLayout panel, strip;
     private short[] range, levels;
     private short bands;
+    private final java.util.ArrayList<VerticalFader> leftFaders=new java.util.ArrayList<>();
+    private final java.util.ArrayList<VerticalFader> rightFaders=new java.util.ArrayList<>();
     private int gain=0;
     private final int[] rgb={Color.rgb(255,55,95),Color.rgb(255,145,35),Color.rgb(255,220,45),Color.rgb(65,230,115),Color.rgb(35,205,255),Color.rgb(65,115,255),Color.rgb(180,75,255),Color.rgb(255,65,190)};
 
@@ -68,9 +70,10 @@ public class MainActivity extends Activity {
         try{
             eq=new Equalizer(0,0); eq.setEnabled(true); range=eq.getBandLevelRange(); bands=eq.getNumberOfBands(); levels=new short[bands];
             for(short i=0;i<bands;i++){levels[i]=(short)prefs.getInt("band_"+i,eq.getBandLevel(i)); eq.setBandLevel(i,levels[i]);}
-            panel.addView(label("EQUALIZER  •  "+bands+" BAND HP",16,WHITE,true));
-            panel.addView(label("Geser fader untuk mengatur frekuensi",11,Color.LTGRAY,false));
-            addEqFaders();
+            panel.addView(label("DUAL STEREO EQUALIZER  •  L / R",16,WHITE,true));
+            panel.addView(label("Kiri (L) dan kanan (R) • pengaturan LINK, selalu sama",11,Color.LTGRAY,false));
+            addEqFaders("CHANNEL L",leftFaders);
+            addEqFaders("CHANNEL R",rightFaders);
             addFilterControls();
         }catch(Exception e){panel.addView(label("Equalizer sistem tidak tersedia pada HP ini.",13,Color.YELLOW,false));}
         addTitle("KONTROL MIXER");
@@ -87,15 +90,16 @@ public class MainActivity extends Activity {
         TextView note=label("Catatan: jumlah band dan efek audio mengikuti kemampuan HP. Pengaruh equalizer ke aplikasi lain bergantung dukungan sistem Android.",11,Color.LTGRAY,false);
         note.setPadding(dp(10),dp(12),dp(10),dp(12)); note.setBackground(round(Color.rgb(8,55,43),14)); panel.addView(note);
     }
-    private void addEqFaders(){
+    private void addEqFaders(String channel,java.util.ArrayList<VerticalFader> linked){
+        panel.addView(label("◀  "+channel+"  •  "+bands+" BAND  ▶",13,Color.rgb(65,230,220),true));
         HorizontalScrollView hs=new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(true);
         LinearLayout row=new LinearLayout(this); row.setGravity(Gravity.BOTTOM); row.setPadding(dp(4),dp(8),dp(4),dp(10));
         for(short i=0;i<bands;i++){
             final short band=i; int hz=eq.getCenterFreq(i)/1000; int color=rgb[i%rgb.length];
             LinearLayout cell=new LinearLayout(this); cell.setOrientation(1); cell.setGravity(Gravity.CENTER);
             TextView val=label((levels[i]/100)+"dB",10,color,true);
-            VerticalFader f=new VerticalFader(range[0],range[1],levels[i],color);
-            f.setOnValueChanged(v->{levels[band]=(short)v;applyEq(); prefs.edit().putInt("band_"+band,v).apply();val.setText((v/100)+"dB");});
+            VerticalFader f=new VerticalFader(range[0],range[1],levels[i],color); linked.add(f);
+            f.setOnValueChanged(v->{levels[band]=(short)v;applyEq(); prefs.edit().putInt("band_"+band,v).apply();val.setText((v/100)+"dB");java.util.ArrayList<VerticalFader> other=(linked==leftFaders?rightFaders:leftFaders);if(band<other.size())other.get(band).setLinkedValue(v);});
             cell.addView(val); cell.addView(f,new LinearLayout.LayoutParams(dp(25),dp(145)));
             cell.addView(label(hz>=1000?String.format(Locale.US,"%.1fk",hz/1000f):String.valueOf(hz),9,Color.LTGRAY,false));
             row.addView(cell,new LinearLayout.LayoutParams(dp(40),-2));
@@ -178,6 +182,7 @@ public class MainActivity extends Activity {
         Paint p=new Paint(3);int min,max,value,color;java.util.function.IntConsumer listener;
         VerticalFader(int min,int max,int value,int color){super(MainActivity.this);this.min=min;this.max=max;this.value=value;this.color=color;}
         void setOnValueChanged(java.util.function.IntConsumer l){listener=l;}
+        void setLinkedValue(int v){value=v;invalidate();}
         protected void onDraw(Canvas c){float x=getWidth()/2f,top=dp(8),bottom=getHeight()-dp(8);p.setStrokeWidth(dp(7));p.setStrokeCap(Paint.Cap.ROUND);p.setColor(Color.rgb(48,62,84));c.drawLine(x,top,x,bottom,p);float y=bottom-(float)(value-min)/Math.max(1,max-min)*(bottom-top);p.setColor(color);c.drawLine(x,y,x,bottom,p);c.drawCircle(x,y,dp(7),p);p.setColor(WHITE);c.drawCircle(x,y,dp(3),p);}
         public boolean onTouchEvent(MotionEvent e){if(e.getAction()==0||e.getAction()==1||e.getAction()==2){float top=dp(8),bottom=getHeight()-dp(8);float r=1-Math.max(0,Math.min(1,(e.getY()-top)/(bottom-top)));value=min+Math.round(r*(max-min));if(listener!=null)listener.accept(value);invalidate();return true;}return true;}
     }
