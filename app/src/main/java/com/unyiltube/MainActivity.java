@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
     private short[] eqCurve;
     private float[] eqPositions;
     private short bands;
-    private int gain=0;
+    private int gain=3;
     private boolean eqOn=true, powerBoostOn=false, bassBoostOn=false;
     private final int[] rgb={Color.rgb(255,55,95),Color.rgb(255,145,35),Color.rgb(255,220,45),Color.rgb(65,230,115),Color.rgb(35,205,255),Color.rgb(65,115,255),Color.rgb(180,75,255),Color.rgb(255,65,190)};
 
@@ -110,7 +110,7 @@ public class MainActivity extends Activity {
         panel.removeAllViews();
         try{
             eq=AudioOverlayService.getEqualizer(); range=eq.getBandLevelRange(); bands=eq.getNumberOfBands(); levels=new short[bands];
-            eqOn=prefs.getBoolean("eq_on",true); powerBoostOn=prefs.getBoolean("power_boost_on",false); bassBoostOn=prefs.getBoolean("bass_boost_on",false);
+            eqOn=prefs.getBoolean("eq_on",true); powerBoostOn=prefs.getBoolean("power_boost_on",true); bassBoostOn=prefs.getBoolean("bass_boost_on",false);
             loudnessEnhancer=AudioOverlayService.getLoudnessEnhancer();
             if(eq!=null)eq.setEnabled(eqOn);
             for(short i=0;i<bands;i++){levels[i]=(short)prefs.getInt("band_"+i,eq.getBandLevel(i)); eq.setBandLevel(i,levels[i]);}
@@ -129,7 +129,7 @@ public class MainActivity extends Activity {
         }catch(Exception e){panel.addView(label("Equalizer sistem tidak tersedia pada HP ini.",13,Color.YELLOW,false));}
         addTitle("KONTROL MIXER");
         strip=null;
-        addSlider("GAIN",-12,6,0,v->{gain=v;applyOutputGain();}," dB");
+        addSlider("GAIN",-12,6,3,v->{gain=v;applyOutputGain();}," dB");
         addSlider("SUB BASS",-12,12,0,v->applyRange(20,60,v)," dB");
         addSlider("BASS",-12,12,0,v->applyRange(60,250,v)," dB");
         addSlider("MID",-12,12,0,v->applyRange(250,4000,v)," dB");
@@ -387,7 +387,7 @@ public class MainActivity extends Activity {
     private void applyOutputGain(){
         if(loudnessEnhancer==null) loudnessEnhancer=AudioOverlayService.getLoudnessEnhancer();
         if(loudnessEnhancer==null)return;
-        try{int gainMb=powerBoostOn?Math.max(0,Math.min(600,gain*100)):0;loudnessEnhancer.setTargetGain(gainMb);loudnessEnhancer.setEnabled(powerBoostOn&&gainMb>0);}catch(Exception ignored){}
+        try{int gainMb=powerBoostOn?Math.max(-1200,Math.min(600,gain*100)):0;loudnessEnhancer.setTargetGain(gainMb);loudnessEnhancer.setEnabled(powerBoostOn&&gainMb!=0);}catch(Exception ignored){}
     }
     private void applyRange(int low,int high,int db){if(eq==null)return;for(short i=0;i<bands;i++){int hz=eq.getCenterFreq(i)/1000;if(hz>=low&&hz<high){int v=Math.max(range[0],Math.min(range[1],db*100));levels[i]=(short)v;try{eq.setBandLevel(i,(short)v);}catch(Exception ignored){}prefs.edit().putInt("band_"+i,v).apply();}}applyEq();}
     private TextView label(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setGravity(Gravity.CENTER_VERTICAL);return t;}
