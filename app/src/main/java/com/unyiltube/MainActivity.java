@@ -578,8 +578,6 @@ public class MainActivity extends Activity {
             p.setShadowLayer(dp(7),0,0,accent);c.drawLine(cx,cy,px,py,p);p.clearShadowLayer();
             p.setStyle(Paint.Style.FILL);p.setColor(Color.WHITE);c.drawCircle(px,py,dp(5),p);
             p.setColor(Color.rgb(7,13,25));c.drawCircle(cx,cy,dp(8),p);
-            p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(11));p.setColor(Color.LTGRAY);
-            c.drawText("UNYIL",cx,cy+radius*.34f,p);
         }
         public boolean onTouchEvent(MotionEvent e){
             float angle=normAngle(angleAt(e.getX(),e.getY()));
