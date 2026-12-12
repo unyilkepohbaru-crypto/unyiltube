@@ -1,11 +1,10 @@
-package com.unyiltube;
+package com.unyilaudio;
 
 import android.app.Activity;
 import android.os.Bundle;
 import android.graphics.Color;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.RectF;
 import android.view.View;
 import android.view.MotionEvent;
 import android.view.Gravity;
@@ -16,344 +15,97 @@ import android.media.audiofx.BassBoost;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.content.SharedPreferences;
-
-import org.mozilla.geckoview.GeckoRuntime;
-import org.mozilla.geckoview.GeckoSession;
-import org.mozilla.geckoview.GeckoView;
-
 import java.util.Locale;
 
 public class MainActivity extends Activity {
-    private static final int BG = Color.rgb(7, 13, 25);
-    private static final int CARD = Color.rgb(17, 28, 46);
-    private static final int GREEN = Color.rgb(30, 235, 91);
-    private static final int WHITE = Color.WHITE;
-    private GeckoView browser;
-    private GeckoSession session;
-    private static GeckoRuntime runtime;
-    private EditText address;
+    private static final int BG=Color.rgb(7,13,25), CARD=Color.rgb(17,28,46), WHITE=Color.WHITE;
     private AudioManager audioManager;
-    private SharedPreferences audioPrefs;
-    private Equalizer equalizer;
+    private SharedPreferences prefs;
+    private Equalizer eq;
     private BassBoost bassBoost;
-    private LinearLayout audioPanel;
-    private LinearLayout mixerStrip;
-    private HorizontalScrollView mixerScroll;
-    private TextView bandInfo;
-    private short[] bandRange;
-    private short[] bandLevels;
-    private int bands;
-    private int gainDb = 0;
-    private int bassBoostValue = 0;
-    private boolean panelVisible = true;
+    private LinearLayout panel, strip;
+    private short[] range, levels;
+    private short bands;
+    private int gain=0;
+    private final int[] rgb={Color.rgb(255,55,95),Color.rgb(255,145,35),Color.rgb(255,220,45),Color.rgb(65,230,115),Color.rgb(35,205,255),Color.rgb(65,115,255),Color.rgb(180,75,255),Color.rgb(255,65,190)};
 
-    @Override protected void onCreate(Bundle state) {
+    @Override protected void onCreate(Bundle state){
         super.onCreate(state);
-        audioManager = (AudioManager)getSystemService(AUDIO_SERVICE);
-        audioPrefs = getSharedPreferences("unyiltube_audio_settings", MODE_PRIVATE);
-
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(10), dp(8), dp(10), dp(6));
-        root.setBackgroundColor(BG);
-
-        LinearLayout header = new LinearLayout(this);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView logo = label("▶  UNYIL", 23, WHITE, true);
-        TextView tube = label("TUBE", 23, Color.RED, true);
-        header.addView(logo);
-        header.addView(tube);
-        TextView status = label("  ● SIAP", 12, GREEN, true);
-        header.addView(status);
-        header.setPadding(dp(6), dp(4), dp(6), dp(8));
+        audioManager=(AudioManager)getSystemService(AUDIO_SERVICE);
+        prefs=getSharedPreferences("unyilaudio_settings",MODE_PRIVATE);
+        LinearLayout root=new LinearLayout(this); root.setOrientation(1); root.setPadding(dp(10),dp(10),dp(10),dp(10)); root.setBackgroundColor(BG);
+        LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title=label("♫  UNYIL",23,WHITE,true), audio=label("AUDIO",23,Color.rgb(35,220,120),true);
+        header.addView(title); header.addView(audio); header.addView(label("   ● EQUALIZER",11,Color.rgb(65,230,115),true));
         root.addView(header);
-
-        LinearLayout addressRow = new LinearLayout(this);
-        addressRow.setGravity(Gravity.CENTER_VERTICAL);
-        address = new EditText(this);
-        address.setSingleLine(true);
-        address.setText("https://www.youtube.com");
-        address.setTextColor(WHITE);
-        address.setHintTextColor(Color.LTGRAY);
-        address.setTextSize(13);
-        address.setPadding(dp(10), 0, dp(10), 0);
-        address.setBackground(round(CARD, 14));
-        addressRow.addView(address, new LinearLayout.LayoutParams(0, dp(46), 1));
-        Button go = button("BUKA", GREEN);
-        addressRow.addView(go, new LinearLayout.LayoutParams(dp(78), dp(46)));
-        root.addView(addressRow);
-
-        browser = new GeckoView(this);
-        root.addView(browser, new LinearLayout.LayoutParams(-1, 0, 1.15f));
-
-        Button toggle = button("♫  PENGATURAN AUDIO  ⌃", Color.rgb(35, 70, 115));
-        LinearLayout.LayoutParams toggleParams = new LinearLayout.LayoutParams(-1, dp(46));
-        toggleParams.topMargin = dp(7);
-        root.addView(toggle, toggleParams);
-
-        ScrollView panelScroll = new ScrollView(this);
-        panelScroll.setFillViewport(true);
-        audioPanel = new LinearLayout(this);
-        audioPanel.setOrientation(LinearLayout.VERTICAL);
-        audioPanel.setPadding(dp(4), dp(8), dp(4), dp(12));
-        panelScroll.addView(audioPanel);
-        root.addView(panelScroll, new LinearLayout.LayoutParams(-1, 0, 1.15f));
-
-        setContentView(root);
-
-        if (runtime == null) runtime = GeckoRuntime.create(this);
-        session = new GeckoSession();
-        session.open(runtime);
-        browser.setSession(session);
-        session.loadUri("https://www.youtube.com");
-        go.setOnClickListener(v -> bukaWebsite());
-        address.setOnEditorActionListener((v, action, event) -> { bukaWebsite(); return true; });
-        toggle.setOnClickListener(v -> {
-            panelVisible = !panelVisible;
-            panelScroll.setVisibility(panelVisible ? View.VISIBLE : View.GONE);
-            toggle.setText(panelVisible ? "♫  PENGATURAN AUDIO  ⌃" : "♫  PENGATURAN AUDIO  ⌄");
-        });
-        buildAudioPanel();
+        TextView sub=label("DIGITAL RGB MIXER",12,Color.LTGRAY,true); sub.setPadding(dp(6),dp(4),0,dp(10)); root.addView(sub);
+        ScrollView scroll=new ScrollView(this); panel=new LinearLayout(this); panel.setOrientation(1); panel.setPadding(dp(3),dp(5),dp(3),dp(14)); scroll.addView(panel);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1)); setContentView(root);
+        buildMixer();
     }
-
-    private void bukaWebsite() {
-        String text = address.getText().toString().trim();
-        if (text.isEmpty()) return;
-        if (text.contains(" ") || !text.contains(".")) text = "https://www.google.com/search?q=" + android.net.Uri.encode(text);
-        else if (!text.startsWith("http://") && !text.startsWith("https://")) text = "https://" + text;
-        session.loadUri(text);
+    private void buildMixer(){
+        panel.removeAllViews();
+        try{
+            eq=new Equalizer(0,0); eq.setEnabled(true); range=eq.getBandLevelRange(); bands=eq.getNumberOfBands(); levels=new short[bands];
+            for(short i=0;i<bands;i++){levels[i]=(short)prefs.getInt("band_"+i,eq.getBandLevel(i)); eq.setBandLevel(i,levels[i]);}
+            panel.addView(label("EQUALIZER  •  "+bands+" BAND HP",16,WHITE,true));
+            panel.addView(label("Geser fader untuk mengatur frekuensi",11,Color.LTGRAY,false));
+            addEqFaders();
+        }catch(Exception e){panel.addView(label("Equalizer sistem tidak tersedia pada HP ini.",13,Color.YELLOW,false));}
+        addTitle("KONTROL MIXER");
+        strip=null;
+        addSlider("GAIN",-12,12,0,v->{gain=v;applyGain();}," dB");
+        addSlider("SUB BASS",-12,12,0,v->applyRange(20,60,v)," dB");
+        addSlider("BASS",-12,12,0,v->applyRange(60,250,v)," dB");
+        addSlider("MID",-12,12,0,v->applyRange(250,4000,v)," dB");
+        addSlider("TREBLE",-12,12,0,v->applyRange(4000,20000,v)," dB");
+        try{bassBoost=new BassBoost(0,0);bassBoost.setEnabled(true);addSlider("BASS BOOST",0,1000,0,v->{try{bassBoost.setStrength((short)v);}catch(Exception ignored){}},"%");}
+        catch(Exception e){panel.addView(label("Bass Boost tidak didukung perangkat.",11,Color.LTGRAY,false));}
+        int max=audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC), cur=audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
+        addSlider("VOLUME",0,max,cur,v->audioManager.setStreamVolume(AudioManager.STREAM_MUSIC,v,0)," / "+max);
+        TextView note=label("Catatan: jumlah band dan efek audio mengikuti kemampuan HP. Pengaruh equalizer ke aplikasi lain bergantung dukungan sistem Android.",11,Color.LTGRAY,false);
+        note.setPadding(dp(10),dp(12),dp(10),dp(12)); note.setBackground(round(Color.rgb(8,55,43),14)); panel.addView(note);
     }
-
-    private void buildAudioPanel() {
-        audioPanel.removeAllViews();
-        addSectionTitle("PENGATURAN AUDIO");
-        try {
-            equalizer = new Equalizer(0, 0);
-            equalizer.setEnabled(true);
-            bandRange = equalizer.getBandLevelRange();
-            bands = equalizer.getNumberOfBands();
-            bandLevels = new short[bands];
-            for (short i = 0; i < bands; i++) {
-                bandLevels[i] = (short) audioPrefs.getInt("eq_band_" + i, equalizer.getBandLevel(i));
-                setBand(i, bandLevels[i]);
-            }
-            bandInfo = label("Equalizer HP: " + bands + " band tersedia", 12, Color.LTGRAY, false);
-            audioPanel.addView(bandInfo);
-            addVerticalBands();
-
-            addSectionTitle("DIGITAL MIXER — KONTROL NADA");
-            addSlider("Gain / Preamp", -12, 12, 0, value -> {
-                gainDb = value;
-                applyGain();
-            }, " dB");
-            addSlider("Sub Bass", -12, 12, 0, value -> applyRange(20, 60, value), " dB");
-            addSlider("Bass", -12, 12, 0, value -> applyRange(60, 250, value), " dB");
-            addSlider("Mid", -12, 12, 0, value -> applyRange(250, 4000, value), " dB");
-            addSlider("Treble", -12, 12, 0, value -> applyRange(4000, 20000, value), " dB");
-        } catch (Exception e) {
-            audioPanel.addView(label("Equalizer sistem tidak tersedia pada HP ini.", 13, Color.YELLOW, false));
+    private void addEqFaders(){
+        HorizontalScrollView hs=new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(true);
+        LinearLayout row=new LinearLayout(this); row.setGravity(Gravity.BOTTOM); row.setPadding(dp(4),dp(8),dp(4),dp(10));
+        for(short i=0;i<bands;i++){
+            final short band=i; int hz=eq.getCenterFreq(i)/1000; int color=rgb[i%rgb.length];
+            LinearLayout cell=new LinearLayout(this); cell.setOrientation(1); cell.setGravity(Gravity.CENTER);
+            TextView val=label((levels[i]/100)+"dB",10,color,true);
+            VerticalFader f=new VerticalFader(range[0],range[1],levels[i],color);
+            f.setOnValueChanged(v->{levels[band]=(short)v;try{eq.setBandLevel(band,(short)v);}catch(Exception ignored){} prefs.edit().putInt("band_"+band,v).apply();val.setText((v/100)+"dB");});
+            cell.addView(val); cell.addView(f,new LinearLayout.LayoutParams(dp(25),dp(145)));
+            cell.addView(label(hz>=1000?String.format(Locale.US,"%.1fk",hz/1000f):String.valueOf(hz),9,Color.LTGRAY,false));
+            row.addView(cell,new LinearLayout.LayoutParams(dp(40),-2));
         }
-
-        try {
-            bassBoost = new BassBoost(0, 0);
-            bassBoost.setEnabled(true);
-            addSlider("Bass Boost", 0, 1000, 0, value -> {
-                bassBoostValue = value;
-                try { if (bassBoost != null) bassBoost.setStrength((short)value); } catch (Exception ignored) {}
-            }, "%");
-        } catch (Exception e) {
-            audioPanel.addView(label("Bass Boost tidak didukung perangkat.", 12, Color.LTGRAY, false));
-        }
-
-        int max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-        int current = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
-        addSlider("Volume Media", 0, max, current, value ->
-            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, value, 0),
-            " / " + max);
-
-        LinearLayout note = new LinearLayout(this);
-        note.setOrientation(LinearLayout.VERTICAL);
-        note.setPadding(dp(12), dp(10), dp(12), dp(10));
-        note.setBackground(round(Color.rgb(8, 55, 43), 14));
-        note.addView(label("COMPRESSOR / LIMITER", 14, GREEN, true));
-        note.addView(label("Belum didukung secara konsisten oleh efek audio bawaan Android, jadi belum diaktifkan agar tidak menampilkan kontrol palsu.", 11, Color.LTGRAY, false));
-        audioPanel.addView(note);
-        audioPanel.addView(label("Catatan: jumlah band mengikuti kemampuan HP. Efek audio sistem mungkin tidak memproses suara GeckoView pada semua perangkat.", 11, Color.LTGRAY, false));
+        hs.addView(row); panel.addView(hs);
     }
-
-    private void addVerticalBands() {
-        if (bands <= 0) return;
-        HorizontalScrollView horizontal = new HorizontalScrollView(this);
-        horizontal.setHorizontalScrollBarEnabled(true);
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.BOTTOM);
-        row.setPadding(dp(5), dp(8), dp(5), dp(4));
-        for (short i = 0; i < bands; i++) {
-            final short band = i;
-            int hz = equalizer.getCenterFreq(band) / 1000;
-            LinearLayout cell = new LinearLayout(this);
-            cell.setOrientation(LinearLayout.VERTICAL);
-            cell.setGravity(Gravity.CENTER);
-            TextView val = label(String.valueOf(bandLevels[i] / 100) + "dB", 10, rgbColor(i), true);
-            int bandColor = rgbColor(i);
-            VerticalFader fader = new VerticalFader(this, bandRange[0], bandRange[1], bandLevels[i], bandColor);
-            fader.setOnValueChanged(value -> {
-                setBand(band, value);
-                val.setText(String.valueOf(value / 100) + "dB");
-                bandLevels[band] = (short)value;
-                audioPrefs.edit().putInt("eq_band_" + band, value).apply();
-            });
-            cell.addView(val);
-            cell.addView(fader, new LinearLayout.LayoutParams(dp(25), dp(132)));
-            TextView freq = label(hz >= 1000 ? String.format(Locale.US, "%.1fk", hz / 1000f) : hz + "", 9, Color.LTGRAY, false);
-            cell.addView(freq);
-            row.addView(cell, new LinearLayout.LayoutParams(dp(39), -2));
-        }
-        horizontal.addView(row);
-        audioPanel.addView(horizontal);
+    private void addTitle(String s){TextView t=label("🎚  "+s,16,WHITE,true);t.setPadding(dp(5),dp(12),dp(5),dp(5));panel.addView(t);}
+    private interface Change{void set(int v);}
+    private void addSlider(String name,int min,int max,int initial,Change action,String suffix){
+        if(strip==null){HorizontalScrollView hs=new HorizontalScrollView(this);hs.setHorizontalScrollBarEnabled(true);strip=new LinearLayout(this);strip.setPadding(dp(3),dp(8),dp(3),dp(8));hs.addView(strip);panel.addView(hs);}
+        String key="control_"+name.toLowerCase(Locale.US).replace(" ","_");int value=Math.max(min,Math.min(max,prefs.getInt(key,initial)));
+        int color=rgb[(strip.getChildCount()+2)%rgb.length];
+        LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setGravity(Gravity.CENTER);c.setPadding(dp(5),dp(7),dp(5),dp(7));c.setBackground(round(CARD,12));
+        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(dp(86),dp(210));cp.setMargins(dp(3),0,dp(3),0);strip.addView(c,cp);
+        TextView val=label(value+suffix,11,color,true);val.setGravity(Gravity.CENTER);c.addView(val,new LinearLayout.LayoutParams(-1,dp(25)));
+        VerticalFader f=new VerticalFader(min,max,value,color);f.setOnValueChanged(v->{val.setText(v+suffix);action.set(v);prefs.edit().putInt(key,v).apply();});
+        c.addView(f,new LinearLayout.LayoutParams(dp(42),0,1));
+        TextView n=label(name,10,WHITE,true);n.setGravity(Gravity.CENTER);c.addView(n,new LinearLayout.LayoutParams(-1,dp(34)));
+        action.set(value);
     }
-
-    private void applyGain() {
-        if (equalizer == null || bandLevels == null) return;
-        for (short i = 0; i < bands; i++) {
-            int value = Math.max(bandRange[0], Math.min(bandRange[1], bandLevels[i] + gainDb * 100));
-            try { equalizer.setBandLevel(i, (short)value); } catch (Exception ignored) {}
-        }
+    private void applyGain(){if(eq==null||levels==null)return;for(short i=0;i<bands;i++){int v=Math.max(range[0],Math.min(range[1],levels[i]+gain*100));try{eq.setBandLevel(i,(short)v);}catch(Exception ignored){}}}
+    private void applyRange(int low,int high,int db){if(eq==null)return;for(short i=0;i<bands;i++){int hz=eq.getCenterFreq(i)/1000;if(hz>=low&&hz<high){int v=Math.max(range[0],Math.min(range[1],db*100));levels[i]=(short)v;try{eq.setBandLevel(i,(short)v);}catch(Exception ignored){}prefs.edit().putInt("band_"+i,v).apply();}}}
+    private TextView label(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setGravity(Gravity.CENTER_VERTICAL);return t;}
+    private GradientDrawable round(int color,int r){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(r));d.setStroke(dp(1),Color.rgb(48,68,96));return d;}
+    private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
+    private class VerticalFader extends View{
+        Paint p=new Paint(3);int min,max,value,color;java.util.function.IntConsumer listener;
+        VerticalFader(int min,int max,int value,int color){super(MainActivity.this);this.min=min;this.max=max;this.value=value;this.color=color;}
+        void setOnValueChanged(java.util.function.IntConsumer l){listener=l;}
+        protected void onDraw(Canvas c){float x=getWidth()/2f,top=dp(8),bottom=getHeight()-dp(8);p.setStrokeWidth(dp(7));p.setStrokeCap(Paint.Cap.ROUND);p.setColor(Color.rgb(48,62,84));c.drawLine(x,top,x,bottom,p);float y=bottom-(float)(value-min)/Math.max(1,max-min)*(bottom-top);p.setColor(color);c.drawLine(x,y,x,bottom,p);c.drawCircle(x,y,dp(7),p);p.setColor(WHITE);c.drawCircle(x,y,dp(3),p);}
+        public boolean onTouchEvent(MotionEvent e){if(e.getAction()==0||e.getAction()==1||e.getAction()==2){float top=dp(8),bottom=getHeight()-dp(8);float r=1-Math.max(0,Math.min(1,(e.getY()-top)/(bottom-top)));value=min+Math.round(r*(max-min));if(listener!=null)listener.accept(value);invalidate();return true;}return true;}
     }
-
-    private void applyRange(int lowHz, int highHz, int db) {
-        if (equalizer == null) return;
-        for (short i = 0; i < bands; i++) {
-            int hz = equalizer.getCenterFreq(i) / 1000;
-            if (hz >= lowHz && hz < highHz) {
-                int value = Math.max(bandRange[0], Math.min(bandRange[1], db * 100));
-                setBand(i, value);
-                bandLevels[i] = (short)value;
-                audioPrefs.edit().putInt("eq_band_" + i, value).apply();
-            }
-        }
-    }
-
-    private void setBand(short band, int value) {
-        try { if (equalizer != null) equalizer.setBandLevel(band, (short)value); } catch (Exception ignored) {}
-    }
-
-    private void addSlider(String name, int min, int max, int initial, ValueChange change, String suffix) {
-        if (mixerStrip == null) {
-            mixerScroll = new HorizontalScrollView(this);
-            mixerScroll.setHorizontalScrollBarEnabled(true);
-            mixerStrip = new LinearLayout(this);
-            mixerStrip.setOrientation(LinearLayout.HORIZONTAL);
-            mixerStrip.setGravity(Gravity.BOTTOM);
-            mixerStrip.setPadding(dp(3), dp(8), dp(3), dp(8));
-            mixerScroll.addView(mixerStrip);
-            audioPanel.addView(mixerScroll, new LinearLayout.LayoutParams(-1, -2));
-        }
-
-        String key = "slider_" + name.toLowerCase(Locale.US).replaceAll("[^a-z0-9]+", "_");
-        int restored = Math.max(min, Math.min(max, audioPrefs.getInt(key, initial)));
-
-        LinearLayout channel = new LinearLayout(this);
-        channel.setOrientation(LinearLayout.VERTICAL);
-        channel.setGravity(Gravity.CENTER_HORIZONTAL);
-        channel.setPadding(dp(5), dp(8), dp(5), dp(8));
-        channel.setBackground(round(CARD, 12));
-        LinearLayout.LayoutParams channelParams = new LinearLayout.LayoutParams(dp(82), dp(202));
-        channelParams.setMargins(dp(3), 0, dp(3), 0);
-        mixerStrip.addView(channel, channelParams);
-
-        int channelColor = rgbColor(mixerStrip.getChildCount() + 1);
-        TextView valueText = label(String.valueOf(restored) + suffix, 11, channelColor, true);
-        valueText.setGravity(Gravity.CENTER);
-        channel.addView(valueText, new LinearLayout.LayoutParams(-1, dp(24)));
-
-        VerticalFader fader = new VerticalFader(this, min, max, restored, channelColor);
-        fader.setOnValueChanged(value -> {
-            valueText.setText(value + suffix);
-            change.changed(value);
-            audioPrefs.edit().putInt(key, value).apply();
-        });
-        channel.addView(fader, new LinearLayout.LayoutParams(dp(42), 0, 1));
-
-        TextView nameText = label(name, 10, WHITE, true);
-        nameText.setGravity(Gravity.CENTER);
-        nameText.setMaxLines(2);
-        channel.addView(nameText, new LinearLayout.LayoutParams(-1, dp(38)));
-
-        change.changed(restored);
-    }
-
-    private void addSectionTitle(String text) {
-        TextView t = label("🎚  " + text, 18, WHITE, true);
-        t.setPadding(dp(7), dp(5), dp(7), dp(9));
-        audioPanel.addView(t);
-    }
-    private TextView label(String text, int size, int color, boolean bold) {
-        TextView t = new TextView(this);
-        t.setText(text); t.setTextSize(size); t.setTextColor(color);
-        if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        t.setGravity(Gravity.CENTER_VERTICAL);
-        return t;
-    }
-    private Button button(String text, int color) {
-        Button b = new Button(this); b.setText(text); b.setTextColor(WHITE);
-        b.setTextSize(12); b.setAllCaps(false); b.setBackground(round(color, 13));
-        return b;
-    }
-    private GradientDrawable round(int color, int radius) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(color); d.setCornerRadius(dp(radius));
-        d.setStroke(dp(1), Color.rgb(48, 68, 96)); return d;
-    }
-    private int dp(float value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
-    private interface ValueChange { void changed(int value); }
-
-    private int rgbColor(int index) {
-        int[] colors = { Color.rgb(255, 55, 95), Color.rgb(255, 145, 35), Color.rgb(255, 220, 45), Color.rgb(65, 230, 115), Color.rgb(35, 205, 255), Color.rgb(65, 115, 255), Color.rgb(180, 75, 255), Color.rgb(255, 65, 190) };
-        return colors[Math.floorMod(index, colors.length)];
-    }
-
-    private class VerticalFader extends View {
-        private final Paint paint = new Paint(3);
-        private final int accentColor;
-        private final int min, max;
-        private int value;
-        private java.util.function.IntConsumer listener;
-        VerticalFader(android.content.Context c, int min, int max, int initial, int accentColor) {
-            super(c); this.min=min; this.max=max; this.value=initial; this.accentColor=accentColor;
-            setLayerType(View.LAYER_TYPE_SOFTWARE, null);
-        }
-        void setOnValueChanged(java.util.function.IntConsumer l) { listener=l; }
-        protected void onDraw(Canvas c) {
-            super.onDraw(c);
-            float cx=getWidth()/2f, top=dp(7), bottom=getHeight()-dp(7);
-            paint.setColor(Color.rgb(48, 62, 84)); paint.setStrokeWidth(dp(7)); paint.setStrokeCap(Paint.Cap.ROUND);
-            c.drawLine(cx, top, cx, bottom, paint);
-            float ratio=(float)(value-min)/Math.max(1,max-min);
-            float y=bottom-ratio*(bottom-top);
-            paint.setColor(accentColor); c.drawLine(cx, y, cx, bottom, paint);
-            paint.setColor(accentColor); c.drawCircle(cx,y,dp(7),paint);
-            paint.setColor(WHITE); c.drawCircle(cx,y,dp(3),paint);
-        }
-        public boolean onTouchEvent(MotionEvent e) {
-            if (e.getAction()==MotionEvent.ACTION_DOWN || e.getAction()==MotionEvent.ACTION_MOVE || e.getAction()==MotionEvent.ACTION_UP) {
-                float top=dp(7), bottom=getHeight()-dp(7);
-                float ratio=1f-Math.max(0f,Math.min(1f,(e.getY()-top)/(bottom-top)));
-                value=min+Math.round(ratio*(max-min));
-                if(listener!=null) listener.accept(value);
-                invalidate(); return true;
-            }
-            return true;
-        }
-    }
-
-    @Override protected void onDestroy() {
-        if (equalizer != null) { try { equalizer.setEnabled(false); equalizer.release(); } catch (Exception ignored) {} equalizer=null; }
-        if (bassBoost != null) { try { bassBoost.setEnabled(false); bassBoost.release(); } catch (Exception ignored) {} bassBoost=null; }
-        super.onDestroy();
-    }
-    @Override public void onBackPressed() {
-        if (session != null && session.getNavigationDelegate() != null) session.goBack();
-        else super.onBackPressed();
-    }
+    @Override protected void onDestroy(){if(eq!=null){try{eq.setEnabled(false);eq.release();}catch(Exception ignored){}}if(bassBoost!=null){try{bassBoost.setEnabled(false);bassBoost.release();}catch(Exception ignored){}}super.onDestroy();}
 }
