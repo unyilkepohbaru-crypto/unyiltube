@@ -37,6 +37,8 @@ public class MainActivity extends Activity {
     private PresetReverb reverb;
     private boolean virtualizerOn=false, reverbOn=false;
     private boolean overlayPrompted=false;
+    private boolean settingsLocked=false;
+    private Button saveButton, lockButton;
     private final java.util.ArrayList<MountainEqView> graphViews=new java.util.ArrayList<>();
     private LinearLayout panel, strip;
     private short[] range, levels;
@@ -57,13 +59,31 @@ public class MainActivity extends Activity {
         LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=label("♫  UNYILAUDIO",23,WHITE,true), audio=label("",23,Color.rgb(35,220,120),true);
         header.addView(title); header.addView(audio); header.addView(label("   ● EQUALIZER",11,Color.rgb(65,230,115),true));
+        saveButton=new Button(this); saveButton.setText("SIMPAN"); saveButton.setTextSize(10); saveButton.setMinWidth(0); saveButton.setMinimumWidth(0); saveButton.setPadding(dp(5),0,dp(5),0);
+        lockButton=new Button(this); lockButton.setTextSize(10); lockButton.setMinWidth(0); lockButton.setMinimumWidth(0); lockButton.setPadding(dp(5),0,dp(5),0);
+        header.addView(saveButton); header.addView(lockButton);
+        saveButton.setOnClickListener(v->{boolean ok=prefs.edit().putBoolean("settings_locked",settingsLocked).commit();Toast.makeText(this,ok?"Pengaturan berhasil disimpan":"Gagal menyimpan pengaturan",Toast.LENGTH_SHORT).show();});
+        lockButton.setOnClickListener(v->{settingsLocked=!settingsLocked;prefs.edit().putBoolean("settings_locked",settingsLocked).commit();applySettingsLock();Toast.makeText(this,settingsLocked?"Pengaturan dikunci":"Pengaturan dibuka",Toast.LENGTH_SHORT).show();});
+        settingsLocked=prefs.getBoolean("settings_locked",false);
         root.addView(header);
         TextView sub=label("PRO MUSIC EQUALIZER  •  BASS  •  3D AUDIO",12,Color.LTGRAY,true); sub.setPadding(dp(6),dp(4),0,dp(10)); root.addView(sub);
         ScrollView scroll=new ScrollView(this); panel=new LinearLayout(this); panel.setOrientation(1); panel.setPadding(dp(3),dp(5),dp(3),dp(14)); scroll.addView(panel);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1)); setContentView(root);
         buildMixer();
+        applySettingsLock();
         startOverlayService();
         if(Build.VERSION.SDK_INT>=23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},701); else AudioOverlayService.startVisualizer();
+    }
+    private void applySettingsLock(){
+        if(lockButton!=null)lockButton.setText(settingsLocked?"BUKA KUNCI":"KUNCI");
+        if(panel!=null)setTreeEnabled(panel,!settingsLocked);
+    }
+    private void setTreeEnabled(View view,boolean enabled){
+        view.setEnabled(enabled);
+        if(view instanceof android.view.ViewGroup){
+            android.view.ViewGroup group=(android.view.ViewGroup)view;
+            for(int i=0;i<group.getChildCount();i++)setTreeEnabled(group.getChildAt(i),enabled);
+        }
     }
     private static final int OVERLAY_PERMISSION_REQUEST=702;
     private void startOverlayService(){
@@ -115,7 +135,8 @@ public class MainActivity extends Activity {
         }catch(Exception e){panel.addView(label("Equalizer sistem tidak tersedia pada HP ini.",13,Color.YELLOW,false));}
         addTitle("PENGUAT AUDIO");
         strip=null;
-        addSlider("VOLUME BOOST",-12,6,3,v->{gain=v;applyOutputGain();}," dB");
+        gain=prefs.getInt("control_volume_boost",3);
+        addSlider("VOLUME BOOST",-12,6,gain,v->{gain=v;applyOutputGain();}," dB");
         addSlider("SUB BASS",-12,12,0,v->applyRange(20,60,v)," dB");
         addSlider("BASS",-12,12,0,v->applyRange(60,250,v)," dB");
         addSlider("MID",-12,12,0,v->applyRange(250,4000,v)," dB");
@@ -405,6 +426,7 @@ public class MainActivity extends Activity {
             postInvalidateDelayed(40);
         }
         public boolean onTouchEvent(MotionEvent e){
+            if(!isEnabled())return false;
             scaleDetector.onTouchEvent(e);
             if(e.getPointerCount()>1 || e.getAction()==MotionEvent.ACTION_POINTER_DOWN || e.getAction()==MotionEvent.ACTION_POINTER_UP){active=-1;getParent().requestDisallowInterceptTouchEvent(true);return true;}
             float left=dp(39),right=getWidth()-dp(8),usable=Math.max(1,right-left);
@@ -597,6 +619,7 @@ public class MainActivity extends Activity {
             p.setColor(Color.rgb(7,13,25));c.drawCircle(cx,cy,dp(8),p);
         }
         public boolean onTouchEvent(MotionEvent e){
+            if(!isEnabled())return false;
             float angle=normAngle(angleAt(e.getX(),e.getY()));
             if(e.getAction()==MotionEvent.ACTION_DOWN){
                 getParent().requestDisallowInterceptTouchEvent(true);
@@ -633,6 +656,7 @@ public class MainActivity extends Activity {
         void setLinkedValue(int v){value=v;invalidate();}
         protected void onDraw(Canvas c){float x=getWidth()/2f,top=dp(8),bottom=getHeight()-dp(8);p.setStrokeWidth(dp(7));p.setStrokeCap(Paint.Cap.ROUND);p.setColor(Color.rgb(48,62,84));c.drawLine(x,top,x,bottom,p);float y=bottom-(float)(value-min)/Math.max(1,max-min)*(bottom-top);p.setColor(color);c.drawLine(x,y,x,bottom,p);c.drawCircle(x,y,dp(7),p);p.setColor(WHITE);c.drawCircle(x,y,dp(3),p);}
         public boolean onTouchEvent(MotionEvent e){
+            if(!isEnabled())return false;
             int action=e.getAction();
             if(action==MotionEvent.ACTION_DOWN)getParent().requestDisallowInterceptTouchEvent(true);
             if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_MOVE){
