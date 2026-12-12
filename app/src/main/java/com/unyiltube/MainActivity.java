@@ -228,6 +228,7 @@ public class MainActivity extends Activity {
                 int value = Math.max(bandRange[0], Math.min(bandRange[1], db * 100));
                 setBand(i, value);
                 bandLevels[i] = (short)value;
+                audioPrefs.edit().putInt("eq_band_" + i, value).apply();
             }
         }
     }
