@@ -59,32 +59,47 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         audioManager=(AudioManager)getSystemService(AUDIO_SERVICE);
         prefs=getSharedPreferences("unyilaudio_settings",MODE_PRIVATE);
-        LinearLayout root=new LinearLayout(this); root.setOrientation(1); root.setPadding(dp(10),dp(10),dp(10),dp(10)); root.setBackgroundColor(BG);
+        // Layout studio landscape: mixer di kiri, YouTube di kanan.
+        LinearLayout root=new LinearLayout(this);
+        root.setOrientation(LinearLayout.HORIZONTAL);
+        root.setPadding(dp(8),dp(7),dp(8),dp(7));
+        root.setBackgroundColor(BG);
+
+        LinearLayout mixerColumn=new LinearLayout(this);
+        mixerColumn.setOrientation(LinearLayout.VERTICAL);
+        mixerColumn.setPadding(0,0,dp(7),0);
+        root.addView(mixerColumn,new LinearLayout.LayoutParams(0,-1,1.25f));
+
         LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title=label("♫  UNYILAUDIO",23,WHITE,true), audio=label("",23,Color.rgb(35,220,120),true);
-        header.addView(title); header.addView(audio); header.addView(label("   ● EQUALIZER",11,Color.rgb(65,230,115),true));
-        root.addView(header);
-        root.addView(createYouTubeSection(),new LinearLayout.LayoutParams(-1,-2));
-        LinearLayout actionRow=new LinearLayout(this); actionRow.setGravity(Gravity.CENTER); actionRow.setPadding(0,dp(5),0,dp(5));
-        saveButton=new Button(this); saveButton.setText("SIMPAN PERMANEN"); saveButton.setTextSize(11); saveButton.setAllCaps(false); saveButton.setMinWidth(0); saveButton.setMinimumWidth(0);
-        lockButton=new Button(this); lockButton.setTextSize(11); lockButton.setAllCaps(false); lockButton.setMinWidth(0); lockButton.setMinimumWidth(0);
-        actionRow.addView(saveButton,new LinearLayout.LayoutParams(0,dp(44),1));
-        actionRow.addView(lockButton,new LinearLayout.LayoutParams(0,dp(44),1));
-        root.addView(actionRow);
+        TextView title=label("♫  UNYILAUDIO",20,WHITE,true), audio=label("",20,Color.rgb(35,220,120),true);
+        header.addView(title); header.addView(audio); header.addView(label("   ● DSP MIXER",10,Color.rgb(65,230,115),true));
+        mixerColumn.addView(header,new LinearLayout.LayoutParams(-1,dp(34)));
+
+        LinearLayout actionRow=new LinearLayout(this); actionRow.setGravity(Gravity.CENTER); actionRow.setPadding(0,dp(3),0,dp(3));
+        saveButton=new Button(this); saveButton.setText("SIMPAN PERMANEN"); saveButton.setTextSize(10); saveButton.setAllCaps(false); saveButton.setMinWidth(0); saveButton.setMinimumWidth(0);
+        lockButton=new Button(this); lockButton.setTextSize(10); lockButton.setAllCaps(false); lockButton.setMinWidth(0); lockButton.setMinimumWidth(0);
+        actionRow.addView(saveButton,new LinearLayout.LayoutParams(0,dp(38),1));
+        actionRow.addView(lockButton,new LinearLayout.LayoutParams(0,dp(38),1));
+        mixerColumn.addView(actionRow);
         saveButton.setOnClickListener(v->{
             boolean ok=saveAllSettings();
             Toast.makeText(this,ok?"Pengaturan berhasil disimpan permanen":"Gagal menyimpan pengaturan",Toast.LENGTH_SHORT).show();
         });
         lockButton.setOnClickListener(v->{
-            settingsLocked=!settingsLocked;
-            prefs.edit().putBoolean("settings_locked",settingsLocked).commit();
-            applySettingsLock();
+            settingsLocked=!settingsLocked; prefs.edit().putBoolean("settings_locked",settingsLocked).commit(); applySettingsLock();
             Toast.makeText(this,settingsLocked?"Pengaturan terkunci, tombol ON/OFF tetap aktif":"Pengaturan dibuka",Toast.LENGTH_SHORT).show();
         });
         settingsLocked=prefs.getBoolean("settings_locked",false);
-        TextView sub=label("PRO MUSIC EQUALIZER  •  BASS",12,Color.LTGRAY,true); sub.setPadding(dp(6),dp(4),0,dp(10)); root.addView(sub);
-        ScrollView scroll=new ScrollView(this); panel=new LinearLayout(this); panel.setOrientation(1); panel.setPadding(dp(3),dp(5),dp(3),dp(14)); scroll.addView(panel);
-        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1)); setContentView(root);
+        TextView sub=label("PRO MUSIC EQUALIZER  •  BASS / MID / HIGH",10,Color.LTGRAY,true);
+        sub.setPadding(dp(5),dp(3),0,dp(4)); mixerColumn.addView(sub);
+        ScrollView scroll=new ScrollView(this);
+        panel=new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL); panel.setPadding(dp(3),dp(4),dp(3),dp(10));
+        scroll.addView(panel);
+        mixerColumn.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+
+        View youtube=createYouTubeSection();
+        root.addView(youtube,new LinearLayout.LayoutParams(0,-1,1f));
+        setContentView(root);
         buildMixer();
         applySettingsLock();
         startOverlayService();
@@ -113,7 +128,7 @@ public class MainActivity extends Activity {
         youtubeWebView.setWebChromeClient(new WebChromeClient());
         youtubeWebView.setWebViewClient(new WebViewClient());
         youtubeWebView.setBackgroundColor(Color.BLACK);
-        card.addView(youtubeWebView,new LinearLayout.LayoutParams(-1,dp(530)));
+        card.addView(youtubeWebView,new LinearLayout.LayoutParams(-1,0,1f));
         youtubeWebView.loadUrl("https://m.youtube.com/");
         return card;
     }
