@@ -82,6 +82,7 @@ public class MainActivity extends Activity {
             updateLevelsFromCurve();
             panel.addView(label("10-BAND GRAPHIC EQUALIZER",16,WHITE,true));
             panel.addView(label("Satu grafik untuk audio kiri dan kanan (L + R)",11,Color.LTGRAY,false));
+            addStudioConsole();
             addEffectSwitches();
             addPresetControls();
             addSingleEqGraph();
@@ -125,6 +126,89 @@ public class MainActivity extends Activity {
       {3,2,1,2,3,3,2,1,0,-1},{4,3,2,1,0,1,3,4,3,2},
       {-1,0,1,1,0,0,1,1,0,-1},{4,3,2,1,0,2,4,5,4,3}
     };
+
+    // Panel utama bergaya perangkat equalizer studio seperti referensi pengguna.
+    private void addStudioConsole(){
+        LinearLayout shell=new LinearLayout(this);shell.setOrientation(1);
+        shell.setPadding(dp(7),dp(7),dp(7),dp(9));
+        shell.setBackground(round(Color.rgb(13,16,23),18));
+        LinearLayout.LayoutParams outer=new LinearLayout.LayoutParams(-1,-2);
+        outer.setMargins(0,dp(6),0,dp(10));panel.addView(shell,0,outer);
+
+        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView brand=label("UNYIL  •  AUDIO POWER",13,Color.WHITE,true);
+        top.addView(brand,new LinearLayout.LayoutParams(0,dp(32),1));
+        TextView power=label("● ON",12,Color.rgb(65,240,100),true);top.addView(power);
+        shell.addView(top);
+
+        WaveStrip wave=new WaveStrip();
+        LinearLayout.LayoutParams waveLp=new LinearLayout.LayoutParams(-1,dp(90));
+        waveLp.setMargins(0,dp(3),0,dp(5));shell.addView(wave,waveLp);
+
+        LinearLayout controls=new LinearLayout(this);controls.setGravity(Gravity.CENTER);
+        controls.setBackground(round(Color.rgb(25,31,42),12));
+        shell.addView(controls,new LinearLayout.LayoutParams(-1,dp(150)));
+        int volMax=audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        int volNow=audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
+        addConsoleKnob(controls,"VOL",0,volMax,volNow,Color.rgb(35,190,255),v->audioManager.setStreamVolume(AudioManager.STREAM_MUSIC,v,0));
+        addConsoleKnob(controls,"BOOST",-12,6,prefs.getInt("control_volume_boost",3),Color.rgb(35,190,255),v->{gain=v;applyOutputGain();prefs.edit().putInt("control_volume_boost",v).apply();});
+        addConsoleKnob(controls,"BASS",0,1000,prefs.getInt("control_bass_boost",0),Color.rgb(35,190,255),v->{try{if(bassBoost==null)bassBoost=AudioOverlayService.getBassBoost();if(bassBoost!=null){bassBoost.setStrength((short)v);bassBoost.setEnabled(bassBoostOn);}}catch(Exception ignored){}prefs.edit().putInt("control_bass_boost",v).apply();});
+
+        LinearLayout spectrum=new LinearLayout(this);spectrum.setGravity(Gravity.CENTER_VERTICAL);
+        spectrum.setPadding(dp(7),dp(4),dp(7),dp(4));spectrum.setBackground(round(Color.rgb(22,28,37),8));
+        shell.addView(spectrum,new LinearLayout.LayoutParams(-1,dp(88)));
+        for(int i=0;i<7;i++){
+            LinearLayout col=new LinearLayout(this);col.setGravity(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);col.setOrientation(1);
+            LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-1,1);cp.setMargins(dp(2),0,dp(2),0);
+            TextView bar=label(" ",8,rgb[(i+3)%rgb.length],true);
+            GradientDrawable gd=new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,new int[]{Color.rgb(35,220,75),Color.rgb(230,220,35),Color.rgb(255,55,55)});
+            gd.setCornerRadius(dp(2));bar.setBackground(gd);
+            int h=22+(i*19)%52;col.addView(bar,new LinearLayout.LayoutParams(-1,dp(h)));spectrum.addView(col,cp);
+        }
+
+        LinearLayout faders=new LinearLayout(this);faders.setGravity(Gravity.CENTER);faders.setPadding(dp(3),dp(8),dp(3),dp(2));
+        faders.setBackground(round(Color.rgb(20,26,36),10));shell.addView(faders,new LinearLayout.LayoutParams(-1,dp(142)));
+        String[] labels={"SUB","LOW","MID","HIGH","AIR"};
+        for(int i=0;i<5;i++){
+            final int bandIndex=Math.min(bands-1,Math.max(0,(int)Math.round(i*(bands-1)/4.0)));
+            LinearLayout slot=new LinearLayout(this);slot.setOrientation(1);slot.setGravity(Gravity.CENTER);
+            TextView cap=label(labels[i],9,Color.LTGRAY,true);cap.setGravity(Gravity.CENTER);slot.addView(cap);
+            VerticalFader fader=new VerticalFader(range[0],range[1],levels[bandIndex],Color.rgb(0,190,255));
+            fader.setOnValueChanged(v->{levels[bandIndex]=(short)v;applyEq();prefs.edit().putInt("band_"+bandIndex,v).apply();});
+            slot.addView(fader,new LinearLayout.LayoutParams(dp(35),dp(92)));
+            LinearLayout.LayoutParams sl=new LinearLayout.LayoutParams(0,-1,1);faders.addView(slot,sl);
+        }
+        TextView hint=label("PRESET  •  EQ  •  HPF / LPF  •  3D AUDIO",9,Color.rgb(145,165,185),true);
+        hint.setGravity(Gravity.CENTER);hint.setPadding(0,dp(7),0,0);shell.addView(hint);
+    }
+
+    private void addConsoleKnob(LinearLayout parent,String name,int min,int max,int initial,int color,java.util.function.IntConsumer action){
+        LinearLayout slot=new LinearLayout(this);slot.setOrientation(1);slot.setGravity(Gravity.CENTER);
+        RotaryKnob knob=new RotaryKnob(min,max,Math.max(min,Math.min(max,initial)),color,"",v->action.accept(v));
+        slot.addView(knob,new LinearLayout.LayoutParams(dp(91),dp(91)));
+        TextView t=label(name,11,Color.WHITE,true);t.setGravity(Gravity.CENTER);
+        slot.addView(t,new LinearLayout.LayoutParams(-1,dp(24)));
+        parent.addView(slot,new LinearLayout.LayoutParams(0,-1,1));
+    }
+
+    private class WaveStrip extends View{
+        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        WaveStrip(){super(MainActivity.this);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
+        protected void onDraw(Canvas c){
+            super.onDraw(c);float mid=getHeight()/2f;
+            p.setColor(Color.rgb(22,26,36));c.drawRoundRect(0,0,getWidth(),getHeight(),dp(8),dp(8),p);
+            int[] cs={Color.RED,0xffff8a00,Color.YELLOW,Color.GREEN,Color.CYAN,Color.BLUE,0xffd000ff};
+            int count=65;float gap=getWidth()/(float)count;
+            for(int i=0;i<count;i++){
+                float amp=(float)(.12+.78*Math.abs(Math.sin(i*.73)*Math.cos(i*.19)));
+                float h=(getHeight()*.43f)*amp;
+                p.setColor(cs[Math.min(6,i*7/count)]);p.setStrokeWidth(Math.max(dp(1),gap*.42f));p.setStrokeCap(Paint.Cap.ROUND);
+                p.setShadowLayer(dp(5),0,0,p.getColor());c.drawLine(i*gap+gap/2,mid-h,i*gap+gap/2,mid+h,p);p.clearShadowLayer();
+            }
+            p.setColor(Color.argb(100,255,255,255));p.setStrokeWidth(dp(1));c.drawLine(0,mid,getWidth(),mid,p);
+        }
+    }
+
     private void addPresetControls(){
         LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(10),dp(9),dp(10),dp(9));card.setBackground(round(CARD,15));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(7),0,dp(7));panel.addView(card,lp);
