@@ -30,7 +30,6 @@ public class MainActivity extends Activity {
     private Equalizer eq;
     private BassBoost bassBoost;
     private LoudnessEnhancer loudnessEnhancer;
-    private Visualizer visualizer;
     private final float[] spectrumBars=new float[32];
     private final java.util.ArrayList<MountainEqView> graphViews=new java.util.ArrayList<>();
     private LinearLayout panel, strip;
@@ -77,38 +76,11 @@ public class MainActivity extends Activity {
     private void requestSpectrumPermissionAndStart(){
         if(Build.VERSION.SDK_INT>=23 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
             requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},701);
-        } else startSpectrum();
+        } else startOverlayService();
     }
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){
         super.onRequestPermissionsResult(requestCode,permissions,grantResults);
-        if(requestCode==701 && grantResults.length>0 && grantResults[0]==android.content.pm.PackageManager.PERMISSION_GRANTED) startSpectrum();
-    }
-    private void startSpectrum(){
-        if(visualizer!=null)return;
-        try{
-            visualizer=new Visualizer(0);
-            int[] sizes=Visualizer.getCaptureSizeRange();
-            visualizer.setCaptureSize(sizes[1]);
-            visualizer.setDataCaptureListener(new Visualizer.OnDataCaptureListener(){
-                public void onWaveFormDataCapture(Visualizer v,byte[] data,int rate){}
-                public void onFftDataCapture(Visualizer v,byte[] fft,int rate){
-                    if(fft==null || fft.length<8)return;
-                    synchronized(spectrumBars){
-                        for(int i=0;i<spectrumBars.length;i++){
-                            int bin=(int)Math.max(2,Math.min((fft.length/2)-1,2*Math.pow(((fft.length/4.0)/2.0),i/(double)(spectrumBars.length-1))));
-                            int re=fft[2*bin], im=fft[2*bin+1];
-                            float magnitude=(float)Math.sqrt(re*re+im*im);
-                            float level=Math.min(1f,(float)(Math.log1p(magnitude)/Math.log(90)));
-                            spectrumBars[i]=Math.max(level,spectrumBars[i]*0.72f);
-                        }
-                    }
-                    runOnUiThread(()->{for(MountainEqView view:graphViews)view.invalidate();});
-                }
-            },10000,false,true);
-            visualizer.setEnabled(true);
-        }catch(Exception ex){
-            if(visualizer!=null){try{visualizer.release();}catch(Exception ignored){} visualizer=null;}
-        }
+        if(requestCode==701 && grantResults.length>0 && grantResults[0]==android.content.pm.PackageManager.PERMISSION_GRANTED) startOverlayService();
     }
     private void startOverlayService(){
         Intent i=new Intent(this,AudioOverlayService.class);
@@ -428,5 +400,5 @@ public class MainActivity extends Activity {
         }
         public boolean performClick(){super.performClick();return true;}
     }
-    @Override protected void onDestroy(){if(visualizer!=null){try{visualizer.setEnabled(false);visualizer.release();}catch(Exception ignored){}}super.onDestroy();}
+    @Override protected void onDestroy(){super.onDestroy();}
 }
