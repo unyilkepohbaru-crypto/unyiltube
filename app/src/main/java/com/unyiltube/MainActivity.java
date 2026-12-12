@@ -97,6 +97,11 @@ public class MainActivity extends Activity {
              .putBoolean("reverb_on",reverbOn)
              .putInt("control_volume_boost",gain)
              .putInt("control_volume",audioManager.getStreamVolume(AudioManager.STREAM_MUSIC))
+             .putInt("control_sub_bass",prefs.getInt("control_sub_bass",0))
+             .putInt("control_bass",prefs.getInt("control_bass",0))
+             .putInt("control_mid",prefs.getInt("control_mid",0))
+             .putInt("control_treble",prefs.getInt("control_treble",0))
+             .putInt("control_bass_boost",prefs.getInt("control_bass_boost",0))
              .putLong("last_manual_save",System.currentTimeMillis());
             if(levels!=null)for(int i=0;i<levels.length;i++)e.putInt("band_"+i,levels[i]);
             if(eqCurve!=null)for(int i=0;i<eqCurve.length;i++)e.putInt("eq_point_"+i,eqCurve[i]);
