@@ -59,13 +59,24 @@ public class MainActivity extends Activity {
         LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=label("♫  UNYILAUDIO",23,WHITE,true), audio=label("",23,Color.rgb(35,220,120),true);
         header.addView(title); header.addView(audio); header.addView(label("   ● EQUALIZER",11,Color.rgb(65,230,115),true));
-        saveButton=new Button(this); saveButton.setText("SIMPAN"); saveButton.setTextSize(10); saveButton.setMinWidth(0); saveButton.setMinimumWidth(0); saveButton.setPadding(dp(5),0,dp(5),0);
-        lockButton=new Button(this); lockButton.setTextSize(10); lockButton.setMinWidth(0); lockButton.setMinimumWidth(0); lockButton.setPadding(dp(5),0,dp(5),0);
-        header.addView(saveButton); header.addView(lockButton);
-        saveButton.setOnClickListener(v->{boolean ok=prefs.edit().putBoolean("settings_locked",settingsLocked).commit();Toast.makeText(this,ok?"Pengaturan berhasil disimpan":"Gagal menyimpan pengaturan",Toast.LENGTH_SHORT).show();});
-        lockButton.setOnClickListener(v->{settingsLocked=!settingsLocked;prefs.edit().putBoolean("settings_locked",settingsLocked).commit();applySettingsLock();Toast.makeText(this,settingsLocked?"Pengaturan dikunci":"Pengaturan dibuka",Toast.LENGTH_SHORT).show();});
-        settingsLocked=prefs.getBoolean("settings_locked",false);
         root.addView(header);
+        LinearLayout actionRow=new LinearLayout(this); actionRow.setGravity(Gravity.CENTER); actionRow.setPadding(0,dp(5),0,dp(5));
+        saveButton=new Button(this); saveButton.setText("SIMPAN PERMANEN"); saveButton.setTextSize(11); saveButton.setAllCaps(false); saveButton.setMinWidth(0); saveButton.setMinimumWidth(0);
+        lockButton=new Button(this); lockButton.setTextSize(11); lockButton.setAllCaps(false); lockButton.setMinWidth(0); lockButton.setMinimumWidth(0);
+        actionRow.addView(saveButton,new LinearLayout.LayoutParams(0,dp(44),1));
+        actionRow.addView(lockButton,new LinearLayout.LayoutParams(0,dp(44),1));
+        root.addView(actionRow);
+        saveButton.setOnClickListener(v->{
+            boolean ok=prefs.edit().putBoolean("settings_locked",settingsLocked).putLong("last_manual_save",System.currentTimeMillis()).commit();
+            Toast.makeText(this,ok?"Semua pengaturan tersimpan permanen":"Gagal menyimpan pengaturan",Toast.LENGTH_SHORT).show();
+        });
+        lockButton.setOnClickListener(v->{
+            settingsLocked=!settingsLocked;
+            prefs.edit().putBoolean("settings_locked",settingsLocked).commit();
+            applySettingsLock();
+            Toast.makeText(this,settingsLocked?"Semua kontrol dikunci":"Kontrol dibuka",Toast.LENGTH_SHORT).show();
+        });
+        settingsLocked=prefs.getBoolean("settings_locked",false);
         TextView sub=label("PRO MUSIC EQUALIZER  •  BASS  •  3D AUDIO",12,Color.LTGRAY,true); sub.setPadding(dp(6),dp(4),0,dp(10)); root.addView(sub);
         ScrollView scroll=new ScrollView(this); panel=new LinearLayout(this); panel.setOrientation(1); panel.setPadding(dp(3),dp(5),dp(3),dp(14)); scroll.addView(panel);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1)); setContentView(root);
