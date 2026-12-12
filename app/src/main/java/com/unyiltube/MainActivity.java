@@ -85,7 +85,7 @@ public class MainActivity extends Activity {
 
         View youtube=createYouTubeSection();
         LinearLayout.LayoutParams youtubeLp=new LinearLayout.LayoutParams(-1,0,1.15f);
-        youtubeLp.topMargin=dp(10); // Turunkan area YouTube sedikit dari tepi atas.
+        youtubeLp.topMargin=dp(18); // Turunkan area YouTube agar video tidak terlalu menempel di atas.
         youtubeLp.bottomMargin=dp(7);
         root.addView(youtube,youtubeLp);
 
@@ -156,8 +156,8 @@ public class MainActivity extends Activity {
                     + "var meta=document.querySelector('meta[name=viewport]');"
                     + "if(!meta){meta=document.createElement('meta');meta.name='viewport';document.head.appendChild(meta);}"
                     + "meta.content='width=device-width, initial-scale=1.0, maximum-scale=1.0';"
-                    + "var css='html,body{width:100%!important;max-width:100%!important;margin:0!important;padding:0!important;overflow-x:hidden!important;}'+"
-                    + "'ytm-player,#player,#player-container-id,.player-container,#movie_player,.html5-video-player{width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;}'+"
+                    + "var css='html,body{width:100%!important;max-width:100%!important;margin:0!important;padding:0!important;overflow-x:hidden!important;background:#000!important;}'+"
+                    + "'ytm-player,#player,#player-container-id,.player-container,#movie_player,.html5-video-player{width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;background:#000!important;}'+"
                     + "'.html5-video-container{width:100%!important;height:auto!important;max-width:none!important;position:relative!important;}'+"
                     + "'video{width:100%!important;height:auto!important;max-height:100%!important;aspect-ratio:auto!important;object-fit:contain!important;object-position:center center!important;position:relative!important;}'+"
                     + "'.html5-video-container{display:flex!important;align-items:center!important;justify-content:center!important;overflow:visible!important;}'+"
