@@ -12,6 +12,7 @@ import android.widget.*;
 import android.media.AudioManager;
 import android.media.audiofx.Equalizer;
 import android.media.audiofx.BassBoost;
+import android.media.audiofx.Visualizer;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.content.SharedPreferences;
@@ -27,6 +28,9 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private Equalizer eq;
     private BassBoost bassBoost;
+    private Visualizer visualizer;
+    private final float[] spectrumBars=new float[32];
+    private final java.util.ArrayList<MountainEqView> graphViews=new java.util.ArrayList<>();
     private LinearLayout panel, strip;
     private short[] range, levels;
     private short[] leftCurve, rightCurve;
@@ -49,6 +53,7 @@ public class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this); panel=new LinearLayout(this); panel.setOrientation(1); panel.setPadding(dp(3),dp(5),dp(3),dp(14)); scroll.addView(panel);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1)); setContentView(root);
         buildMixer();
+        requestSpectrumPermissionAndStart();
         requestOverlayAndStart();
     }
     private void requestOverlayAndStart(){
@@ -59,6 +64,42 @@ public class MainActivity extends Activity {
                 .setPositiveButton("BUKA PENGATURAN",(d,w)->{Intent i=new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:"+getPackageName()));startActivity(i);})
                 .setNegativeButton("NANTI",null).show();
         } else startOverlayService();
+    }
+    private void requestSpectrumPermissionAndStart(){
+        if(Build.VERSION.SDK_INT>=23 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},701);
+        } else startSpectrum();
+    }
+    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){
+        super.onRequestPermissionsResult(requestCode,permissions,grantResults);
+        if(requestCode==701 && grantResults.length>0 && grantResults[0]==android.content.pm.PackageManager.PERMISSION_GRANTED) startSpectrum();
+    }
+    private void startSpectrum(){
+        if(visualizer!=null)return;
+        try{
+            visualizer=new Visualizer(0);
+            int[] sizes=Visualizer.getCaptureSizeRange();
+            visualizer.setCaptureSize(sizes[1]);
+            visualizer.setDataCaptureListener(new Visualizer.OnDataCaptureListener(){
+                public void onWaveFormDataCapture(Visualizer v,byte[] data,int rate){}
+                public void onFftDataCapture(Visualizer v,byte[] fft,int rate,boolean playing){
+                    if(fft==null || fft.length<8)return;
+                    synchronized(spectrumBars){
+                        for(int i=0;i<spectrumBars.length;i++){
+                            int bin=(int)Math.max(2,Math.min((fft.length/2)-1,2*Math.pow(((fft.length/4.0)/2.0),i/(double)(spectrumBars.length-1))));
+                            int re=fft[2*bin], im=fft[2*bin+1];
+                            float magnitude=(float)Math.sqrt(re*re+im*im);
+                            float level=Math.min(1f,(float)(Math.log1p(magnitude)/Math.log(90)));
+                            spectrumBars[i]=Math.max(level,spectrumBars[i]*0.72f);
+                        }
+                    }
+                    runOnUiThread(()->{for(MountainEqView view:graphViews)view.invalidate();});
+                }
+            },10000,false,true);
+            visualizer.setEnabled(true);
+        }catch(Exception ex){
+            if(visualizer!=null){try{visualizer.release();}catch(Exception ignored){} visualizer=null;}
+        }
     }
     private void startOverlayService(){
         Intent i=new Intent(this,AudioOverlayService.class);
@@ -112,6 +153,7 @@ public class MainActivity extends Activity {
                 applyEq();
                 prefs.edit().putInt("band_"+band,v).apply();
             });
+        graphViews.add(graph);
         card.addView(graph,new LinearLayout.LayoutParams(-1,dp(210)));
         TextView rangeLabel=label("20 Hz                                      FREKUENSI                                      20 kHz",9,Color.LTGRAY,false);
         rangeLabel.setGravity(Gravity.CENTER); card.addView(rangeLabel);
@@ -135,6 +177,17 @@ public class MainActivity extends Activity {
             paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(1));paint.setColor(Color.rgb(43,61,83));
             for(int n=0;n<5;n++){float y=top+(bottom-top)*n/4f;c.drawLine(left,y,right,y,paint);}
             if(values.length==0)return;
+            synchronized(spectrumBars){
+                float barWidth=(right-left)/spectrumBars.length;
+                for(int i=0;i<spectrumBars.length;i++){
+                    float h=spectrumBars[i]*(bottom-top)*0.34f;
+                    paint.setStyle(Paint.Style.FILL);
+                    paint.setColor(rgb[i%rgb.length]);
+                    paint.setAlpha(185);
+                    float x=left+i*barWidth+dp(1);
+                    c.drawRoundRect(x,bottom-h,x+Math.max(dp(2),barWidth-dp(2)),bottom,dp(2),dp(2),paint);
+                }
+            }
             android.graphics.Path curve=new android.graphics.Path();
             curve.moveTo(xFor(0),yFor(values[0]));
             for(int i=1;i<values.length;i++)curve.lineTo(xFor(i),yFor(values[i]));
@@ -251,5 +304,5 @@ public class MainActivity extends Activity {
         protected void onDraw(Canvas c){float x=getWidth()/2f,top=dp(8),bottom=getHeight()-dp(8);p.setStrokeWidth(dp(7));p.setStrokeCap(Paint.Cap.ROUND);p.setColor(Color.rgb(48,62,84));c.drawLine(x,top,x,bottom,p);float y=bottom-(float)(value-min)/Math.max(1,max-min)*(bottom-top);p.setColor(color);c.drawLine(x,y,x,bottom,p);c.drawCircle(x,y,dp(7),p);p.setColor(WHITE);c.drawCircle(x,y,dp(3),p);}
         public boolean onTouchEvent(MotionEvent e){if(e.getAction()==0||e.getAction()==1||e.getAction()==2){float top=dp(8),bottom=getHeight()-dp(8);float r=1-Math.max(0,Math.min(1,(e.getY()-top)/(bottom-top)));value=min+Math.round(r*(max-min));if(listener!=null)listener.accept(value);invalidate();return true;}return true;}
     }
-    @Override protected void onDestroy(){if(eq!=null){try{eq.setEnabled(false);eq.release();}catch(Exception ignored){}}if(bassBoost!=null){try{bassBoost.setEnabled(false);bassBoost.release();}catch(Exception ignored){}}super.onDestroy();}
+    @Override protected void onDestroy(){if(visualizer!=null){try{visualizer.setEnabled(false);visualizer.release();}catch(Exception ignored){}}if(eq!=null){try{eq.setEnabled(false);eq.release();}catch(Exception ignored){}}if(bassBoost!=null){try{bassBoost.setEnabled(false);bassBoost.release();}catch(Exception ignored){}}super.onDestroy();}
 }
