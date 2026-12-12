@@ -104,7 +104,7 @@ public class MainActivity extends Activity {
         lockButton=new Button(this); lockButton.setTextSize(10); lockButton.setAllCaps(false); lockButton.setMinWidth(0); lockButton.setMinimumWidth(0);
         actionRow.addView(saveButton,new LinearLayout.LayoutParams(0,dp(38),1));
         actionRow.addView(lockButton,new LinearLayout.LayoutParams(0,dp(38),1));
-        mixerColumn.addView(actionRow);
+        root.addView(actionRow,0);
         saveButton.setOnClickListener(v->{
             boolean ok=saveAllSettings();
             Toast.makeText(this,ok?"Pengaturan berhasil disimpan permanen":"Gagal menyimpan pengaturan",Toast.LENGTH_SHORT).show();
