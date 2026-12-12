@@ -259,7 +259,7 @@ public class MainActivity extends Activity {
             // Simpan nilai setiap fader studio dengan kunci terpisah agar tidak tertimpa kontrol EQ lain.
             int savedFader=Math.max(range[0],Math.min(range[1],prefs.getInt("studio_fader_"+faderIndex,levels[bandIndex])));
             levels[bandIndex]=(short)savedFader;
-            try{eq.setBandLevel(bandIndex,(short)savedFader);}catch(Exception ignored){}
+            try{eq.setBandLevel((short)bandIndex,(short)savedFader);}catch(Exception ignored){}
             LinearLayout slot=new LinearLayout(this);slot.setOrientation(1);slot.setGravity(Gravity.CENTER);
             TextView cap=label(labels[i],9,Color.LTGRAY,true);cap.setGravity(Gravity.CENTER);slot.addView(cap);
             VerticalFader fader=new VerticalFader(range[0],range[1],savedFader,Color.rgb(0,190,255));
