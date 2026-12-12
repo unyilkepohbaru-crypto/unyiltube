@@ -226,6 +226,7 @@ public class MainActivity extends Activity {
             panel.addView(label("10-BAND GRAPHIC EQUALIZER",16,WHITE,true));
             panel.addView(label("Satu grafik untuk audio kiri dan kanan (L + R)",11,Color.LTGRAY,false));
             addStudioConsole();
+            addChannelBank();
             addEffectSwitches();
             addPresetControls();
             addSingleEqGraph();
@@ -306,6 +307,119 @@ public class MainActivity extends Activity {
         }
         TextView hint=label("PRESET  •  EQ  •  HPF / LPF",9,Color.rgb(145,165,185),true);
         hint.setGravity(Gravity.CENTER);hint.setPadding(0,dp(7),0,0);shell.addView(hint);
+    }
+
+
+    // 32 channel control surface. Per-channel values are persisted independently.
+    // Android's shared system effects do not provide isolated routing for arbitrary apps.
+    private void addChannelBank(){
+        LinearLayout card=new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(9),dp(8),dp(9),dp(10));
+        card.setBackground(round(Color.rgb(12,20,32),15));
+        LinearLayout.LayoutParams outer=new LinearLayout.LayoutParams(-1,-2);
+        outer.setMargins(0,dp(7),0,dp(9));
+        panel.addView(card,outer);
+
+        LinearLayout heading=new LinearLayout(this);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title=label("32 CHANNEL DIGITAL MIXER",15,WHITE,true);
+        heading.addView(title,new LinearLayout.LayoutParams(0,dp(30),1));
+        heading.addView(label("CH 01–32",10,Color.rgb(40,220,160),true));
+        card.addView(heading);
+        card.addView(label("FADER • PAN • MUTE • SOLO  |  Nilai tersimpan otomatis",10,Color.LTGRAY,false));
+
+        HorizontalScrollView horizontal=new HorizontalScrollView(this);
+        horizontal.setHorizontalScrollBarEnabled(true);
+        LinearLayout channels=new LinearLayout(this);
+        channels.setOrientation(LinearLayout.HORIZONTAL);
+        channels.setPadding(dp(3),dp(7),dp(3),dp(5));
+        for(int i=0;i<32;i++){
+            final int ch=i;
+            LinearLayout strip=new LinearLayout(this);
+            strip.setOrientation(LinearLayout.VERTICAL);
+            strip.setGravity(Gravity.CENTER_HORIZONTAL);
+            strip.setPadding(dp(4),dp(5),dp(4),dp(5));
+            strip.setBackground(round(Color.rgb(23,32,47),9));
+            LinearLayout.LayoutParams stripLp=new LinearLayout.LayoutParams(dp(68),dp(282));
+            stripLp.setMargins(dp(2),0,dp(2),0);
+            channels.addView(strip,stripLp);
+
+            TextView name=label(String.format(Locale.US,"CH %02d",i+1),10,WHITE,true);
+            name.setGravity(Gravity.CENTER);
+            strip.addView(name,new LinearLayout.LayoutParams(-1,dp(22)));
+
+            int gainValue=prefs.getInt("mixer_ch_gain_"+ch,800);
+            VerticalFader fader=new VerticalFader(0,1000,gainValue,Color.rgb(0,190,255));
+            strip.addView(fader,new LinearLayout.LayoutParams(dp(38),dp(148)));
+            TextView value=label(Integer.toString(gainValue),9,Color.LTGRAY,false);
+            value.setGravity(Gravity.CENTER);
+            strip.addView(value,new LinearLayout.LayoutParams(-1,dp(18)));
+            fader.setOnValueChanged(v->{
+                value.setText(Integer.toString(v));
+                prefs.edit().putInt("mixer_ch_gain_"+ch,v).commit();
+            });
+
+            SeekBar pan=new SeekBar(this);
+            pan.setMax(100);
+            pan.setProgress(prefs.getInt("mixer_ch_pan_"+ch,50));
+            pan.setContentDescription("Pan channel "+(ch+1));
+            strip.addView(pan,new LinearLayout.LayoutParams(-1,dp(24)));
+            TextView panLabel=label("PAN",8,Color.LTGRAY,false);
+            panLabel.setGravity(Gravity.CENTER);
+            strip.addView(panLabel);
+            pan.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+                public void onProgressChanged(SeekBar b,int p,boolean user){
+                    if(user)prefs.edit().putInt("mixer_ch_pan_"+ch,p).commit();
+                }
+                public void onStartTrackingTouch(SeekBar b){}
+                public void onStopTrackingTouch(SeekBar b){}
+            });
+
+            LinearLayout toggles=new LinearLayout(this);
+            toggles.setOrientation(LinearLayout.HORIZONTAL);
+            Button mute=new Button(this);mute.setText("M");
+            mute.setTextSize(9);mute.setAllCaps(false);mute.setMinWidth(0);mute.setMinimumWidth(0);
+            Button solo=new Button(this);solo.setText("S");
+            solo.setTextSize(9);solo.setAllCaps(false);solo.setMinWidth(0);solo.setMinimumWidth(0);
+            boolean muted=prefs.getBoolean("mixer_ch_mute_"+ch,false);
+            boolean soloed=prefs.getBoolean("mixer_ch_solo_"+ch,false);
+            mute.setAlpha(muted?1f:.55f);solo.setAlpha(soloed?1f:.55f);
+            mute.setOnClickListener(v->{
+                boolean next=!prefs.getBoolean("mixer_ch_mute_"+ch,false);
+                prefs.edit().putBoolean("mixer_ch_mute_"+ch,next).commit();
+                mute.setAlpha(next?1f:.55f);
+            });
+            solo.setOnClickListener(v->{
+                boolean next=!prefs.getBoolean("mixer_ch_solo_"+ch,false);
+                prefs.edit().putBoolean("mixer_ch_solo_"+ch,next).commit();
+                solo.setAlpha(next?1f:.55f);
+            });
+            toggles.addView(mute,new LinearLayout.LayoutParams(0,dp(34),1));
+            toggles.addView(solo,new LinearLayout.LayoutParams(0,dp(34),1));
+            strip.addView(toggles,new LinearLayout.LayoutParams(-1,dp(36)));
+        }
+        horizontal.addView(channels);
+        card.addView(horizontal,new LinearLayout.LayoutParams(-1,dp(292)));
+
+        LinearLayout master=new LinearLayout(this);
+        master.setGravity(Gravity.CENTER_VERTICAL);
+        master.setPadding(dp(8),dp(6),dp(8),dp(4));
+        master.setBackground(round(Color.rgb(22,34,49),10));
+        TextView masterName=label("MASTER OUT",12,Color.rgb(65,230,160),true);
+        master.addView(masterName,new LinearLayout.LayoutParams(dp(105),dp(42)));
+        int masterValue=prefs.getInt("mixer_master_gain",850);
+        VerticalFader masterFader=new VerticalFader(0,1000,masterValue,Color.rgb(65,230,160));
+        master.addView(masterFader,new LinearLayout.LayoutParams(dp(42),dp(74)));
+        TextView masterReadout=label(masterValue+" / 1000",10,WHITE,true);
+        masterReadout.setPadding(dp(8),0,0,0);
+        master.addView(masterReadout);
+        masterFader.setOnValueChanged(v->{
+            masterReadout.setText(v+" / 1000");
+            prefs.edit().putInt("mixer_master_gain",v).commit();
+        });
+        card.addView(master,new LinearLayout.LayoutParams(-1,dp(88)));
+        card.addView(label("Catatan: bank ini menyimpan setelan tiap strip. Mute/solo/pan belum memisahkan audio aplikasi lain tanpa routing DSP per sumber.",9,Color.rgb(190,175,125),false));
     }
 
     private void addConsoleKnob(LinearLayout parent,String name,int min,int max,int initial,int color,java.util.function.IntConsumer action){
