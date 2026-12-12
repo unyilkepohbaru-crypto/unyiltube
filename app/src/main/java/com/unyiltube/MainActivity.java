@@ -84,8 +84,8 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(BG);
 
         View youtube=createYouTubeSection();
-        LinearLayout.LayoutParams youtubeLp=new LinearLayout.LayoutParams(-1,0,1.15f);
-        youtubeLp.setMargins(dp(22),dp(18),dp(22),dp(7)); // Persempit area YouTube dan beri jarak dari tepi layar.
+        LinearLayout.LayoutParams youtubeLp=new LinearLayout.LayoutParams(-1,0,0.62f);
+        youtubeLp.setMargins(dp(30),dp(5),dp(30),dp(4)); // Area YouTube dibuat lebih pendek dan lebih sempit.
         root.addView(youtube,youtubeLp);
 
         LinearLayout mixerColumn=new LinearLayout(this);
@@ -100,12 +100,14 @@ public class MainActivity extends Activity {
 
         LinearLayout actionRow=new LinearLayout(this); actionRow.setGravity(Gravity.CENTER); actionRow.setPadding(0,dp(3),0,dp(3));
         saveButton=new Button(this); saveButton.setText("SIMPAN PERMANEN"); saveButton.setTextSize(10); saveButton.setAllCaps(false); saveButton.setMinWidth(0); saveButton.setMinimumWidth(0);
-        lockButton=new Button(this); lockButton.setTextSize(10); lockButton.setAllCaps(false); lockButton.setMinWidth(0); lockButton.setMinimumWidth(0);
+        lockButton=new Button(this); lockButton.setText("KUNCI"); lockButton.setTextSize(10); lockButton.setAllCaps(false); lockButton.setMinWidth(0); lockButton.setMinimumWidth(0);
         actionRow.addView(saveButton,new LinearLayout.LayoutParams(0,dp(38),1));
         actionRow.addView(lockButton,new LinearLayout.LayoutParams(0,dp(38),1));
-        LinearLayout.LayoutParams actionRowLp=new LinearLayout.LayoutParams(-1,-2);
-        actionRowLp.topMargin=dp(10); // Tombol simpan dan kunci terlihat di bagian paling atas.
-        actionRowLp.bottomMargin=dp(5);
+        LinearLayout.LayoutParams actionRowLp=new LinearLayout.LayoutParams(-1,dp(50));
+        actionRowLp.topMargin=dp(2);
+        actionRowLp.bottomMargin=dp(4);
+        actionRow.setBackground(round(Color.rgb(16,25,40),10));
+        actionRow.setVisibility(View.VISIBLE);
         root.addView(actionRow,0,actionRowLp);
         saveButton.setOnClickListener(v->{
             boolean ok=saveAllSettings();
