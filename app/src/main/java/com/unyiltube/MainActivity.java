@@ -20,6 +20,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.content.SharedPreferences;
 import android.content.Intent;
 import android.os.Build;
+import android.Manifest;
+import android.content.pm.PackageManager;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
@@ -58,12 +60,14 @@ public class MainActivity extends Activity {
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1)); setContentView(root);
         buildMixer();
         startOverlayService();
+        if(Build.VERSION.SDK_INT>=23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},701); else AudioOverlayService.startVisualizer();
     }
     private void startOverlayService(){
         Intent i=new Intent(this,AudioOverlayService.class);
         if(Build.VERSION.SDK_INT>=26) startForegroundService(i); else startService(i);
     }
-    @Override protected void onResume(){super.onResume();startOverlayService();}
+    @Override protected void onResume(){super.onResume();startOverlayService();if(Build.VERSION.SDK_INT<23||checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)AudioOverlayService.startVisualizer();}
+    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==701&&grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED)AudioOverlayService.startVisualizer();}
 
     private void buildMixer(){
         panel.removeAllViews();
@@ -198,14 +202,15 @@ public class MainActivity extends Activity {
             super.onDraw(c);float mid=getHeight()/2f;
             p.setColor(Color.rgb(22,26,36));c.drawRoundRect(0,0,getWidth(),getHeight(),dp(8),dp(8),p);
             int[] cs={Color.RED,0xffff8a00,Color.YELLOW,Color.GREEN,Color.CYAN,Color.BLUE,0xffd000ff};
-            int count=65;float gap=getWidth()/(float)count;
+            float[] spectrum=AudioOverlayService.getSpectrumLevels();int count=65;float gap=getWidth()/(float)count;
             for(int i=0;i<count;i++){
-                float amp=(float)(.12+.78*Math.abs(Math.sin(i*.73)*Math.cos(i*.19)));
-                float h=(getHeight()*.43f)*amp;
-                p.setColor(cs[Math.min(6,i*7/count)]);p.setStrokeWidth(Math.max(dp(1),gap*.42f));p.setStrokeCap(Paint.Cap.ROUND);
+                float level=spectrum[Math.min(spectrum.length-1,(int)((long)i*spectrum.length/count))];
+                float h=dp(5)+(getHeight()*.44f)*level;
+                p.setColor(cs[Math.min(6,i*7/count)]);p.setStrokeWidth(Math.max(dp(1),gap*.48f));p.setStrokeCap(Paint.Cap.ROUND);
                 p.setShadowLayer(dp(5),0,0,p.getColor());c.drawLine(i*gap+gap/2,mid-h,i*gap+gap/2,mid+h,p);p.clearShadowLayer();
             }
             p.setColor(Color.argb(100,255,255,255));p.setStrokeWidth(dp(1));c.drawLine(0,mid,getWidth(),mid,p);
+            postInvalidateDelayed(40);
         }
     }
 
@@ -340,6 +345,15 @@ public class MainActivity extends Activity {
             paint.setTextAlign(Paint.Align.LEFT);paint.setTextSize(dp(8));c.drawText("dB",dp(2),dp(11),paint);
             paint.setTextAlign(Paint.Align.RIGHT);c.drawText("Hz",right,getHeight()-dp(5),paint);
             if(values.length==0)return;
+            float[] live=AudioOverlayService.getSpectrumLevels();
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2));paint.setAlpha(105);
+            for(int i=0;i<live.length;i++){
+                float x=left+(right-left)*i/(float)(live.length-1);
+                float h=live[i]*(bottom-top)*.34f;
+                paint.setColor(rgb[Math.min(rgb.length-1,i*rgb.length/live.length)]);
+                c.drawLine(x,bottom,x,bottom-h,paint);
+            }
+            paint.setAlpha(255);
             android.graphics.Path curve=new android.graphics.Path();
             curve.moveTo(xFor(0),yFor(values[0]));
             for(int i=1;i<values.length;i++)curve.lineTo(xFor(i),yFor(values[i]));
@@ -351,6 +365,7 @@ public class MainActivity extends Activity {
                 paint.setStyle(Paint.Style.FILL);paint.setColor(lineColor);c.drawCircle(xFor(i),yFor(values[i]),dp(5),paint);
                 paint.setColor(Color.WHITE);c.drawCircle(xFor(i),yFor(values[i]),dp(2),paint);
             }
+            postInvalidateDelayed(40);
         }
         public boolean onTouchEvent(MotionEvent e){
             scaleDetector.onTouchEvent(e);
