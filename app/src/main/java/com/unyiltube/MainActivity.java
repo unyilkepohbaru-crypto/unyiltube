@@ -319,8 +319,13 @@ public class MainActivity extends Activity {
         card.addView(label("24 PRESET SUARA",14,WHITE,true));
         Spinner sp=new Spinner(this);sp.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,presetNames));
         sp.setSelection(Math.max(0,Math.min(23,prefs.getInt("selected_preset",0))));card.addView(sp);
+        // Abaikan callback pertama saat layar dibuka agar kurva EQ khusus tidak tertimpa preset.
+        final boolean[] firstPresetCallback={true};
         sp.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
-          public void onItemSelected(android.widget.AdapterView<?> a,View v,int pos,long id){prefs.edit().putInt("selected_preset",pos).apply();applyPreset(pos);}
+          public void onItemSelected(android.widget.AdapterView<?> a,View v,int pos,long id){
+            if(firstPresetCallback[0]){firstPresetCallback[0]=false;prefs.edit().putInt("selected_preset",pos).apply();return;}
+            prefs.edit().putInt("selected_preset",pos).apply();applyPreset(pos);saveAllSettings();
+          }
           public void onNothingSelected(android.widget.AdapterView<?> a){}
         });
     }
