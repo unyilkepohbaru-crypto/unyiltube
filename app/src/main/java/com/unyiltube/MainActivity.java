@@ -67,8 +67,8 @@ public class MainActivity extends Activity {
         actionRow.addView(lockButton,new LinearLayout.LayoutParams(0,dp(44),1));
         root.addView(actionRow);
         saveButton.setOnClickListener(v->{
-            boolean ok=prefs.edit().putBoolean("settings_locked",settingsLocked).putLong("last_manual_save",System.currentTimeMillis()).commit();
-            Toast.makeText(this,ok?"Semua pengaturan tersimpan permanen":"Gagal menyimpan pengaturan",Toast.LENGTH_SHORT).show();
+            boolean ok=saveAllSettings();
+            Toast.makeText(this,ok?"Pengaturan berhasil disimpan permanen":"Gagal menyimpan pengaturan",Toast.LENGTH_SHORT).show();
         });
         lockButton.setOnClickListener(v->{
             settingsLocked=!settingsLocked;
@@ -85,6 +85,27 @@ public class MainActivity extends Activity {
         startOverlayService();
         if(Build.VERSION.SDK_INT>=23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},701); else AudioOverlayService.startVisualizer();
     }
+    // Simpan seluruh nilai aktif ke SharedPreferences secara sinkron agar aman saat aplikasi ditutup.
+    private boolean saveAllSettings(){
+        try{
+            android.content.SharedPreferences.Editor e=prefs.edit();
+            e.putBoolean("settings_locked",settingsLocked)
+             .putBoolean("eq_on",eqOn)
+             .putBoolean("power_boost_on",powerBoostOn)
+             .putBoolean("bass_boost_on",bassBoostOn)
+             .putBoolean("virtualizer_on",virtualizerOn)
+             .putBoolean("reverb_on",reverbOn)
+             .putInt("control_volume_boost",gain)
+             .putInt("control_volume",audioManager.getStreamVolume(AudioManager.STREAM_MUSIC))
+             .putLong("last_manual_save",System.currentTimeMillis());
+            if(levels!=null)for(int i=0;i<levels.length;i++)e.putInt("band_"+i,levels[i]);
+            if(eqCurve!=null)for(int i=0;i<eqCurve.length;i++)e.putInt("eq_point_"+i,eqCurve[i]);
+            if(eqPositions!=null)for(int i=0;i<eqPositions.length;i++)e.putFloat("eq_x_"+i,eqPositions[i]);
+            // commit() juga menunggu penulisan perubahan apply() yang sudah diantrikan.
+            return e.commit();
+        }catch(Exception ex){return false;}
+    }
+
     private void applySettingsLock(){
         if(lockButton!=null)lockButton.setText(settingsLocked?"BUKA KUNCI":"KUNCI");
         if(panel!=null)setTreeEnabled(panel,!settingsLocked);
