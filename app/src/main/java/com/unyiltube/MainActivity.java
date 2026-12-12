@@ -60,13 +60,8 @@ public class MainActivity extends Activity {
         requestOverlayAndStart();
     }
     private void requestOverlayAndStart(){
-        if(Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)){
-            new android.app.AlertDialog.Builder(this)
-                .setTitle("Izin tampil di atas aplikasi lain")
-                .setMessage("Izinkan UNYILAUDIO tampil mengambang agar volume HP bisa dikontrol saat membuka aplikasi lain.")
-                .setPositiveButton("BUKA PENGATURAN",(d,w)->{Intent i=new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:"+getPackageName()));startActivity(i);})
-                .setNegativeButton("NANTI",null).show();
-        } else startOverlayService();
+        // Tidak memakai panel atau tombol mengambang. Layanan ini hanya menjaga EQ latar belakang.
+        startOverlayService();
     }
     private void requestSpectrumPermissionAndStart(){
         if(Build.VERSION.SDK_INT>=23 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
@@ -108,7 +103,7 @@ public class MainActivity extends Activity {
         Intent i=new Intent(this,AudioOverlayService.class);
         if(Build.VERSION.SDK_INT>=26) startForegroundService(i); else startService(i);
     }
-    @Override protected void onResume(){super.onResume();if(Build.VERSION.SDK_INT>=23 && Settings.canDrawOverlays(this)) startOverlayService();}
+    @Override protected void onResume(){super.onResume();startOverlayService();}
 
     private void buildMixer(){
         panel.removeAllViews();
