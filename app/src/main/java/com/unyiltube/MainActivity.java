@@ -86,7 +86,7 @@ public class MainActivity extends Activity {
         LinearLayout mixerColumn=new LinearLayout(this);
         mixerColumn.setOrientation(LinearLayout.VERTICAL);
         mixerColumn.setPadding(0,0,dp(7),0);
-        root.addView(mixerColumn,new LinearLayout.LayoutParams(0,-1,0.88f));
+        root.addView(mixerColumn,new LinearLayout.LayoutParams(0,-1,0.78f));
 
         LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=label("♫  UNYILAUDIO",20,WHITE,true), audio=label("",20,Color.rgb(35,220,120),true);
@@ -116,8 +116,8 @@ public class MainActivity extends Activity {
         mixerColumn.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
 
         View youtube=createYouTubeSection();
-        root.addView(youtube,new LinearLayout.LayoutParams(0,-1,1.85f));
-        root.addView(createSamplePadSection(),new LinearLayout.LayoutParams(0,-1,0.72f));
+        root.addView(youtube,new LinearLayout.LayoutParams(0,-1,2.15f));
+        root.addView(createSamplePadSection(),new LinearLayout.LayoutParams(0,-1,0.68f));
         setContentView(root);
         buildMixer();
         applySettingsLock();
@@ -154,9 +154,9 @@ public class MainActivity extends Activity {
                     + "if(!meta){meta=document.createElement('meta');meta.name='viewport';document.head.appendChild(meta);}"
                     + "meta.content='width=device-width, initial-scale=1.0, maximum-scale=1.0';"
                     + "var css='html,body{width:100%!important;max-width:100%!important;margin:0!important;padding:0!important;overflow-x:hidden!important;}'+"
-                    + "'ytm-player,#player,#player-container-id,.player-container{width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;}'+"
-                    + "'.html5-video-container{width:100%!important;max-width:none!important;aspect-ratio:16/9!important;}'+"
-                    + "'video{width:100%!important;max-width:100%!important;height:auto!important;aspect-ratio:16/9!important;object-fit:contain!important;}';"
+                    + "'ytm-player,#player,#player-container-id,.player-container,#movie_player,.html5-video-player{width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;}'+"
+                    + "'.html5-video-container{width:100%!important;height:100%!important;max-width:none!important;}'+"
+                    + "'video{width:100%!important;height:100%!important;max-width:none!important;object-fit:contain!important;}';"
                     + "var style=document.getElementById('unyil-player-fit');"
                     + "if(!style){style=document.createElement('style');style.id='unyil-player-fit';document.head.appendChild(style);}"
                     + "style.textContent=css;"
@@ -165,6 +165,11 @@ public class MainActivity extends Activity {
             }
         });
         youtubeWebView.setBackgroundColor(Color.BLACK);
+        // Pastikan gerakan jari pada seek bar diterima WebView, bukan ditahan parent.
+        youtubeWebView.setOnTouchListener((v,event)->{
+            if(v.getParent()!=null) v.getParent().requestDisallowInterceptTouchEvent(true);
+            return false;
+        });
         card.addView(youtubeWebView,new LinearLayout.LayoutParams(-1,0,1f));
         youtubeWebView.loadUrl("https://m.youtube.com/");
         return card;
