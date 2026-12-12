@@ -85,7 +85,7 @@ public class MainActivity extends Activity {
 
         View youtube=createYouTubeSection();
         LinearLayout.LayoutParams youtubeLp=new LinearLayout.LayoutParams(-1,0,0.62f);
-        youtubeLp.setMargins(dp(30),dp(5),dp(30),dp(4)); // Area YouTube dibuat lebih pendek dan lebih sempit.
+        youtubeLp.setMargins(0,dp(5),0,dp(4)); // Lebarkan YouTube mengikuti hampir seluruh area layar.
         root.addView(youtube,youtubeLp);
 
         LinearLayout mixerColumn=new LinearLayout(this);
