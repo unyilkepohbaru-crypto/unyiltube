@@ -77,16 +77,21 @@ public class MainActivity extends Activity {
                 if(pendingSampleSlot>=0){int slot=pendingSampleSlot;pendingSampleSlot=-1;runOnUiThread(()->playBuiltInSample(slot));}
             }
         });
-        // Layout landscape tiga kolom: EQ kiri, YouTube tengah, Sample Pad kanan.
+        // Layout portrait: YouTube di atas, mixer EQ di bawah. Sample Pad dihilangkan.
         LinearLayout root=new LinearLayout(this);
-        root.setOrientation(LinearLayout.HORIZONTAL);
+        root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(8),dp(7),dp(8),dp(7));
         root.setBackgroundColor(BG);
 
+        View youtube=createYouTubeSection();
+        LinearLayout.LayoutParams youtubeLp=new LinearLayout.LayoutParams(-1,0,1.15f);
+        youtubeLp.bottomMargin=dp(7);
+        root.addView(youtube,youtubeLp);
+
         LinearLayout mixerColumn=new LinearLayout(this);
         mixerColumn.setOrientation(LinearLayout.VERTICAL);
-        mixerColumn.setPadding(0,0,dp(7),0);
-        root.addView(mixerColumn,new LinearLayout.LayoutParams(0,-1,0.78f));
+        mixerColumn.setPadding(0,0,0,0);
+        root.addView(mixerColumn,new LinearLayout.LayoutParams(-1,0,1.0f));
 
         LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=label("♫  UNYILAUDIO",20,WHITE,true), audio=label("",20,Color.rgb(35,220,120),true);
@@ -115,9 +120,6 @@ public class MainActivity extends Activity {
         scroll.addView(panel);
         mixerColumn.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
 
-        View youtube=createYouTubeSection();
-        root.addView(youtube,new LinearLayout.LayoutParams(0,-1,2.35f));
-        root.addView(createSamplePadSection(),new LinearLayout.LayoutParams(0,-1,0.68f));
         setContentView(root);
         buildMixer();
         applySettingsLock();
