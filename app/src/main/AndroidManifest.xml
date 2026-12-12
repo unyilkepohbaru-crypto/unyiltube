@@ -5,7 +5,7 @@
  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
- <application android:allowBackup="true" android:label="UNYILAUDIO" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+ <application android:allowBackup="true" android:icon="@drawable/ic_launcher" android:roundIcon="@drawable/ic_launcher" android:label="UNYILAUDIO" android:theme="@android:style/Theme.Material.Light.NoActionBar">
   <service android:name=".AudioOverlayService" android:exported="false" android:foregroundServiceType="specialUse">
    <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Floating audio volume controls overlay"/>
   </service>
