@@ -91,29 +91,70 @@ public class MainActivity extends Activity {
         note.setPadding(dp(10),dp(12),dp(10),dp(12)); note.setBackground(round(Color.rgb(8,55,43),14)); panel.addView(note);
     }
     private void addEqFaders(String channel,java.util.ArrayList<VerticalFader> linked){
-        panel.addView(label("◀  "+channel+"  •  "+bands+" BAND  ▶",13,Color.rgb(65,230,220),true));
-        HorizontalScrollView hs=new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(true);
-        LinearLayout row=new LinearLayout(this); row.setGravity(Gravity.BOTTOM); row.setPadding(dp(4),dp(8),dp(4),dp(10));
+        LinearLayout card=new LinearLayout(this);
+        card.setOrientation(1);
+        card.setPadding(dp(9),dp(9),dp(9),dp(7));
+        card.setBackground(round(CARD,16));
+        LinearLayout.LayoutParams cardLp=new LinearLayout.LayoutParams(-1,-2);
+        cardLp.setMargins(0,dp(7),0,dp(7));
+        panel.addView(card,cardLp);
+
+        LinearLayout head=new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView name=label("●  "+channel,14,channel.endsWith("L")?Color.rgb(40,220,255):Color.rgb(255,75,190),true);
+        head.addView(name,new LinearLayout.LayoutParams(0,dp(30),1));
+        TextView count=label(bands+" BAND  •  RGB",10,Color.LTGRAY,true);
+        head.addView(count);
+        card.addView(head);
+        TextView hint=label("Geser tiap fader secara terpisah",10,Color.LTGRAY,false);
+        card.addView(hint);
+
+        HorizontalScrollView hs=new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(true);
+        LinearLayout row=new LinearLayout(this);
+        row.setGravity(Gravity.BOTTOM);
+        row.setPadding(dp(4),dp(10),dp(4),dp(10));
         for(short i=0;i<bands;i++){
-            final short band=i; int hz=eq.getCenterFreq(i)/1000; int color=rgb[i%rgb.length];
-            LinearLayout cell=new LinearLayout(this); cell.setOrientation(1); cell.setGravity(Gravity.CENTER);
-            TextView val=label((levels[i]/100)+"dB",10,color,true);
-            VerticalFader f=new VerticalFader(range[0],range[1],levels[i],color); linked.add(f);
-            f.setOnValueChanged(v->{levels[band]=(short)v;applyEq(); prefs.edit().putInt("band_"+band,v).apply();val.setText((v/100)+"dB");});
-            cell.addView(val); cell.addView(f,new LinearLayout.LayoutParams(dp(25),dp(145)));
+            final short band=i;
+            int hz=eq.getCenterFreq(i)/1000;
+            int color=rgb[i%rgb.length];
+            LinearLayout cell=new LinearLayout(this);
+            cell.setOrientation(1);
+            cell.setGravity(Gravity.CENTER);
+            TextView val=label((levels[i]/100)+" dB",10,color,true);
+            VerticalFader f=new VerticalFader(range[0],range[1],levels[i],color);
+            linked.add(f);
+            f.setOnValueChanged(v->{
+                levels[band]=(short)v;
+                applyEq();
+                prefs.edit().putInt("band_"+band,v).apply();
+                val.setText((v/100)+" dB");
+            });
+            cell.addView(val);
+            cell.addView(f,new LinearLayout.LayoutParams(dp(25),dp(150)));
             cell.addView(label(hz>=1000?String.format(Locale.US,"%.1fk",hz/1000f):String.valueOf(hz),9,Color.LTGRAY,false));
-            row.addView(cell,new LinearLayout.LayoutParams(dp(40),-2));
+            row.addView(cell,new LinearLayout.LayoutParams(dp(42),-2));
         }
-        hs.addView(row); panel.addView(hs);
+        hs.addView(row);
+        card.addView(hs);
     }
 
     // HPF/LPF di sini adalah pendekatan memakai band-band EQ bawaan perangkat,
     // bukan filter DSP penuh. Hasil dan cakupan aplikasi lain bergantung pada Android/OEM.
     private void addFilterControls(){
-        addTitle("HPF / LPF  •  FILTER DALAM EQ");
-        panel.addView(label("Filter pendekatan band EQ sistem • batas pengaturan hingga 20 kHz",10,Color.LTGRAY,false));
-        addOneFilter("HPF  •  POTONG FREKUENSI RENDAH","hpf",20,1000,80,true);
-        addOneFilter("LPF  •  POTONG FREKUENSI TINGGI","lpf",1000,20000,18000,false);
+        LinearLayout card=new LinearLayout(this);
+        card.setOrientation(1);
+        card.setPadding(dp(10),dp(8),dp(10),dp(10));
+        card.setBackground(round(CARD,16));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+        lp.setMargins(0,dp(8),0,dp(8));
+        panel.addView(card,lp);
+        TextView heading=label("◉  HPF / LPF  •  FILTER EQ",15,WHITE,true);
+        card.addView(heading);
+        TextView hint=label("Rentang frekuensi sampai 20 kHz",10,Color.LTGRAY,false);
+        card.addView(hint);
+        addOneFilter("HPF  •  HIGH PASS FILTER","hpf",20,1000,80,true);
+        addOneFilter("LPF  •  LOW PASS FILTER","lpf",1000,20000,18000,false);
     }
     private void addOneFilter(String title,String key,int minHz,int maxHz,int defaultHz,boolean highPass){
         LinearLayout card=new LinearLayout(this); card.setOrientation(1); card.setPadding(dp(10),dp(8),dp(10),dp(8)); card.setBackground(round(CARD,12));
