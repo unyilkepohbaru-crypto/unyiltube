@@ -228,6 +228,7 @@ public class MainActivity extends Activity {
             float pad=dp(18),usable=Math.max(1,getWidth()-2*pad);
             float top=dp(16),bottom=getHeight()-dp(18);
             if(e.getAction()==MotionEvent.ACTION_DOWN){
+                getParent().requestDisallowInterceptTouchEvent(true);
                 active=0;float best=Float.MAX_VALUE;
                 for(int i=0;i<values.length;i++){
                     float dx=e.getX()-xFor(i),dy=e.getY()-yFor(values[i]);
@@ -251,7 +252,8 @@ public class MainActivity extends Activity {
                 changed.accept(idx,v);invalidate();return true;
             }
             if(e.getAction()==MotionEvent.ACTION_UP || e.getAction()==MotionEvent.ACTION_CANCEL){
-                performClick();active=-1;return true;
+                getParent().requestDisallowInterceptTouchEvent(false);
+                if(e.getAction()==MotionEvent.ACTION_UP)performClick();active=-1;return true;
             }
             return true;
         }
@@ -346,7 +348,24 @@ public class MainActivity extends Activity {
         void setOnValueChanged(java.util.function.IntConsumer l){listener=l;}
         void setLinkedValue(int v){value=v;invalidate();}
         protected void onDraw(Canvas c){float x=getWidth()/2f,top=dp(8),bottom=getHeight()-dp(8);p.setStrokeWidth(dp(7));p.setStrokeCap(Paint.Cap.ROUND);p.setColor(Color.rgb(48,62,84));c.drawLine(x,top,x,bottom,p);float y=bottom-(float)(value-min)/Math.max(1,max-min)*(bottom-top);p.setColor(color);c.drawLine(x,y,x,bottom,p);c.drawCircle(x,y,dp(7),p);p.setColor(WHITE);c.drawCircle(x,y,dp(3),p);}
-        public boolean onTouchEvent(MotionEvent e){if(e.getAction()==0||e.getAction()==1||e.getAction()==2){float top=dp(8),bottom=getHeight()-dp(8);float r=1-Math.max(0,Math.min(1,(e.getY()-top)/(bottom-top)));value=min+Math.round(r*(max-min));if(listener!=null)listener.accept(value);invalidate();return true;}return true;}
+        public boolean onTouchEvent(MotionEvent e){
+            int action=e.getAction();
+            if(action==MotionEvent.ACTION_DOWN)getParent().requestDisallowInterceptTouchEvent(true);
+            if(action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_MOVE){
+                float top=dp(8),bottom=getHeight()-dp(8);
+                float r=1-Math.max(0,Math.min(1,(e.getY()-top)/(bottom-top)));
+                value=min+Math.round(r*(max-min));
+                if(listener!=null)listener.accept(value);
+                invalidate();return true;
+            }
+            if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
+                getParent().requestDisallowInterceptTouchEvent(false);
+                if(action==MotionEvent.ACTION_UP)performClick();
+                return true;
+            }
+            return true;
+        }
+        public boolean performClick(){super.performClick();return true;}
     }
     @Override protected void onDestroy(){if(visualizer!=null){try{visualizer.setEnabled(false);visualizer.release();}catch(Exception ignored){}}if(eq!=null){try{eq.setEnabled(false);eq.release();}catch(Exception ignored){}}if(bassBoost!=null){try{bassBoost.setEnabled(false);bassBoost.release();}catch(Exception ignored){}}super.onDestroy();}
 }
