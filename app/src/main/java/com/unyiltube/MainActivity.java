@@ -137,7 +137,7 @@ public class MainActivity extends Activity {
         youtubeWebView.setWebChromeClient(new WebChromeClient());
         youtubeWebView.setWebViewClient(new WebViewClient());
         youtubeWebView.setBackgroundColor(Color.BLACK);
-        card.addView(youtubeWebView,new LinearLayout.LayoutParams(-1,dp(265)));
+        card.addView(youtubeWebView,new LinearLayout.LayoutParams(-1,dp(303)));
         Runnable doSearch=()->{
             String query=youtubeSearchInput.getText().toString().trim();
             if(query.isEmpty())youtubeWebView.loadUrl("https://m.youtube.com/");
