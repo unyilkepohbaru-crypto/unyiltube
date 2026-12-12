@@ -145,6 +145,9 @@ public class MainActivity extends Activity {
         }
     }
     @Override protected void onResume(){super.onResume();startOverlayService();if(Build.VERSION.SDK_INT<23||checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)AudioOverlayService.startVisualizer();}
+    // Simpan otomatis saat aplikasi ditinggalkan atau masuk ke latar belakang.
+    @Override protected void onPause(){saveAllSettings();super.onPause();}
+    @Override protected void onStop(){saveAllSettings();super.onStop();}
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==701&&grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED)AudioOverlayService.startVisualizer();}
 
     private void buildMixer(){
@@ -161,7 +164,7 @@ public class MainActivity extends Activity {
                 float def=(float)(Math.log(EQ_FREQS[i]/20.0)/Math.log(1000.0));
                 eqPositions[i]=prefs.getFloat("eq_x_"+i,def);
             }
-            updateLevelsFromCurve();
+            // Pulihkan level band tersimpan; jangan timpa dengan kurva awal saat aplikasi dibuka.
             panel.addView(label("10-BAND GRAPHIC EQUALIZER",16,WHITE,true));
             panel.addView(label("Satu grafik untuk audio kiri dan kanan (L + R)",11,Color.LTGRAY,false));
             addStudioConsole();
@@ -179,7 +182,7 @@ public class MainActivity extends Activity {
         addSlider("BASS",-12,12,0,v->applyRange(60,250,v)," dB");
         addSlider("MID",-12,12,0,v->applyRange(250,4000,v)," dB");
         addSlider("TREBLE",-12,12,0,v->applyRange(4000,20000,v)," dB");
-        try{bassBoost=AudioOverlayService.getBassBoost();bassBoost.setEnabled(bassBoostOn);addSlider("BASS BOOST",0,1000,0,v->{try{bassBoost.setStrength((short)v);bassBoost.setEnabled(bassBoostOn);}catch(Exception ignored){}},"%");}
+        try{bassBoost=AudioOverlayService.getBassBoost();bassBoost.setEnabled(bassBoostOn);addSlider("BASS BOOST",0,1000,prefs.getInt("control_bass_boost",0),v->{try{bassBoost.setStrength((short)v);bassBoost.setEnabled(bassBoostOn);}catch(Exception ignored){}},"%");}
         catch(Exception e){panel.addView(label("Bass Boost tidak didukung perangkat.",11,Color.LTGRAY,false));}
         int max=audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC), cur=audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
         addSlider("VOLUME",0,max,cur,v->audioManager.setStreamVolume(AudioManager.STREAM_MUSIC,v,0)," / "+max);
