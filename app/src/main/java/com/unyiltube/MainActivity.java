@@ -430,7 +430,7 @@ public class MainActivity extends Activity {
             setContentDescription("Rotary control");
         }
         private float angleAt(float x,float y){return (float)Math.toDegrees(Math.atan2(y-getHeight()/2f,x-getWidth()/2f));}
-        private float normAngle(float a){while(a<135)a+=360;while(a>405)a-=360;return Math.max(135,Math.min(405,a));}
+        private float normAngle(float a){if(a<0)a+=360;if(a<135)a+=360;return Math.max(135,Math.min(405,a));}
         private float valueAngle(){return 135f+270f*(value-min)/Math.max(1f,max-min);}
         protected void onDraw(Canvas c){
             super.onDraw(c);
