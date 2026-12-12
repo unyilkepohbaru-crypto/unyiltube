@@ -9,6 +9,11 @@ import android.view.View;
 import android.view.MotionEvent;
 import android.view.Gravity;
 import android.widget.*;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.view.inputmethod.EditorInfo;
 import android.media.AudioManager;
 import android.media.audiofx.Equalizer;
 import android.media.audiofx.BassBoost;
@@ -39,6 +44,8 @@ public class MainActivity extends Activity {
     private boolean overlayPrompted=false;
     private boolean settingsLocked=false;
     private Button saveButton, lockButton;
+    private WebView youtubeWebView;
+    private EditText youtubeSearchInput;
     private final java.util.ArrayList<MountainEqView> graphViews=new java.util.ArrayList<>();
     private LinearLayout panel, strip;
     private short[] range, levels;
@@ -60,6 +67,7 @@ public class MainActivity extends Activity {
         TextView title=label("♫  UNYILAUDIO",23,WHITE,true), audio=label("",23,Color.rgb(35,220,120),true);
         header.addView(title); header.addView(audio); header.addView(label("   ● EQUALIZER",11,Color.rgb(65,230,115),true));
         root.addView(header);
+        root.addView(createYouTubeSection(),new LinearLayout.LayoutParams(-1,-2));
         LinearLayout actionRow=new LinearLayout(this); actionRow.setGravity(Gravity.CENTER); actionRow.setPadding(0,dp(5),0,dp(5));
         saveButton=new Button(this); saveButton.setText("SIMPAN PERMANEN"); saveButton.setTextSize(11); saveButton.setAllCaps(false); saveButton.setMinWidth(0); saveButton.setMinimumWidth(0);
         lockButton=new Button(this); lockButton.setTextSize(11); lockButton.setAllCaps(false); lockButton.setMinWidth(0); lockButton.setMinimumWidth(0);
@@ -85,6 +93,74 @@ public class MainActivity extends Activity {
         startOverlayService();
         if(Build.VERSION.SDK_INT>=23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},701); else AudioOverlayService.startVisualizer();
     }
+
+    // Bagian YouTube di posisi paling atas; pencarian dan navigasi berjalan di dalam aplikasi.
+    private View createYouTubeSection(){
+        LinearLayout card=new LinearLayout(this);
+        card.setOrientation(1);
+        card.setPadding(dp(8),dp(7),dp(8),dp(8));
+        card.setBackground(round(Color.rgb(16,25,40),15));
+        LinearLayout.LayoutParams cardLp=new LinearLayout.LayoutParams(-1,-2);
+        cardLp.setMargins(0,dp(7),0,dp(8));
+        TextView heading=label("▶  YOUTUBE",15,Color.WHITE,true);
+        card.addView(heading,new LinearLayout.LayoutParams(-1,dp(28)));
+
+        LinearLayout searchRow=new LinearLayout(this);
+        searchRow.setGravity(Gravity.CENTER_VERTICAL);
+        Button back=new Button(this);
+        back.setText("‹");back.setTextSize(22);back.setAllCaps(false);back.setMinWidth(0);back.setMinimumWidth(0);
+        searchRow.addView(back,new LinearLayout.LayoutParams(dp(48),dp(46)));
+        youtubeSearchInput=new EditText(this);
+        youtubeSearchInput.setSingleLine(true);
+        youtubeSearchInput.setTextSize(14);
+        youtubeSearchInput.setTextColor(Color.WHITE);
+        youtubeSearchInput.setHintTextColor(Color.LTGRAY);
+        youtubeSearchInput.setHint("Cari video di YouTube");
+        youtubeSearchInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        youtubeSearchInput.setPadding(dp(10),0,dp(8),0);
+        youtubeSearchInput.setBackground(round(Color.rgb(31,43,60),22));
+        searchRow.addView(youtubeSearchInput,new LinearLayout.LayoutParams(0,dp(44),1));
+        Button search=new Button(this);
+        search.setText("CARI");search.setTextSize(11);search.setAllCaps(false);search.setMinWidth(0);search.setMinimumWidth(0);
+        LinearLayout.LayoutParams searchLp=new LinearLayout.LayoutParams(dp(68),dp(44));searchLp.setMargins(dp(5),0,0,0);
+        searchRow.addView(search,searchLp);
+        card.addView(searchRow);
+
+        youtubeWebView=new WebView(this);
+        WebSettings settings=youtubeWebView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setLoadWithOverviewMode(true);
+        settings.setUseWideViewPort(true);
+        settings.setSupportZoom(false);
+        youtubeWebView.setWebChromeClient(new WebChromeClient());
+        youtubeWebView.setWebViewClient(new WebViewClient());
+        youtubeWebView.setBackgroundColor(Color.BLACK);
+        card.addView(youtubeWebView,new LinearLayout.LayoutParams(-1,dp(265)));
+        Runnable doSearch=()->{
+            String query=youtubeSearchInput.getText().toString().trim();
+            if(query.isEmpty())youtubeWebView.loadUrl("https://m.youtube.com/");
+            else youtubeWebView.loadUrl("https://m.youtube.com/results?search_query="+Uri.encode(query));
+        };
+        search.setOnClickListener(v->doSearch.run());
+        youtubeSearchInput.setOnEditorActionListener((v,action,event)->{
+            if(action==EditorInfo.IME_ACTION_SEARCH){((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(youtubeSearchInput.getWindowToken(),0);doSearch.run();return true;}
+            return false;
+        });
+        back.setOnClickListener(v->{
+            if(youtubeWebView!=null&&youtubeWebView.canGoBack())youtubeWebView.goBack();
+            else if(youtubeWebView!=null)youtubeWebView.loadUrl("https://m.youtube.com/");
+        });
+        youtubeWebView.loadUrl("https://m.youtube.com/");
+        return card;
+    }
+
+    @Override public void onBackPressed(){
+        if(youtubeWebView!=null&&youtubeWebView.canGoBack())youtubeWebView.goBack();
+        else super.onBackPressed();
+    }
+
     // Simpan seluruh nilai aktif ke SharedPreferences secara sinkron agar aman saat aplikasi ditutup.
     private boolean saveAllSettings(){
         try{
