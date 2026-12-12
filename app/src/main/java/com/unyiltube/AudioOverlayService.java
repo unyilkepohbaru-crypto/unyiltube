@@ -42,7 +42,7 @@ public class AudioOverlayService extends Service {
         BassBoost b=getBassBoost();
         if(b!=null) try { b.setEnabled(p.getBoolean("bass_boost_on",false)); } catch(Exception ignored) {}
         LoudnessEnhancer le=getLoudnessEnhancer();
-        if(le!=null) try { le.setEnabled(false); } catch(Exception ignored) {}
+        if(le!=null) try { int gainMb=p.getBoolean("power_boost_on",true)?Math.max(-1200,Math.min(600,p.getInt("control_gain",3)*100)):0; le.setTargetGain(gainMb); le.setEnabled(p.getBoolean("power_boost_on",true)&&gainMb!=0); } catch(Exception ignored) {}
     }
 
     @Override public void onCreate() {
