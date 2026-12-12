@@ -37,6 +37,8 @@ public class MainActivity extends Activity {
     private Equalizer equalizer;
     private BassBoost bassBoost;
     private LinearLayout audioPanel;
+    private LinearLayout mixerStrip;
+    private HorizontalScrollView mixerScroll;
     private TextView bandInfo;
     private short[] bandRange;
     private short[] bandLevels;
@@ -139,7 +141,7 @@ public class MainActivity extends Activity {
             audioPanel.addView(bandInfo);
             addVerticalBands();
 
-            addSectionTitle("PENGATURAN NADA (DI BAWAH EQUALIZER)");
+            addSectionTitle("DIGITAL MIXER — KONTROL NADA");
             addSlider("Gain / Preamp", -12, 12, 0, value -> {
                 gainDb = value;
                 applyGain();
@@ -235,36 +237,46 @@ public class MainActivity extends Activity {
     }
 
     private void addSlider(String name, int min, int max, int initial, ValueChange change, String suffix) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(11), dp(7), dp(11), dp(5));
-        card.setBackground(round(CARD, 12));
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
-        cp.bottomMargin = dp(5);
-        audioPanel.addView(card, cp);
-        TextView title = label(name + "   " + initial + suffix, 13, WHITE, true);
-        card.addView(title);
-        SeekBar seek = new SeekBar(this);
-        seek.setMax(Math.max(1, max - min));
-        seek.setProgress(Math.max(0, Math.min(max - min, initial - min)));
-        seek.setProgressTintList(android.content.res.ColorStateList.valueOf(GREEN));
-        card.addView(seek);
+        if (mixerStrip == null) {
+            mixerScroll = new HorizontalScrollView(this);
+            mixerScroll.setHorizontalScrollBarEnabled(true);
+            mixerStrip = new LinearLayout(this);
+            mixerStrip.setOrientation(LinearLayout.HORIZONTAL);
+            mixerStrip.setGravity(Gravity.BOTTOM);
+            mixerStrip.setPadding(dp(3), dp(8), dp(3), dp(8));
+            mixerScroll.addView(mixerStrip);
+            audioPanel.addView(mixerScroll, new LinearLayout.LayoutParams(-1, -2));
+        }
+
         String key = "slider_" + name.toLowerCase(Locale.US).replaceAll("[^a-z0-9]+", "_");
         int restored = Math.max(min, Math.min(max, audioPrefs.getInt(key, initial)));
-        seek.setProgress(restored - min);
-        title.setText(name + "   " + restored + suffix);
-        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
-                int value = p + min;
-                title.setText(name + "   " + value + suffix);
-                if (fromUser) {
-                    change.changed(value);
-                    audioPrefs.edit().putInt(key, value).apply();
-                }
-            }
-            public void onStartTrackingTouch(SeekBar s) {}
-            public void onStopTrackingTouch(SeekBar s) {}
+
+        LinearLayout channel = new LinearLayout(this);
+        channel.setOrientation(LinearLayout.VERTICAL);
+        channel.setGravity(Gravity.CENTER_HORIZONTAL);
+        channel.setPadding(dp(5), dp(8), dp(5), dp(8));
+        channel.setBackground(round(CARD, 12));
+        LinearLayout.LayoutParams channelParams = new LinearLayout.LayoutParams(dp(82), dp(202));
+        channelParams.setMargins(dp(3), 0, dp(3), 0);
+        mixerStrip.addView(channel, channelParams);
+
+        TextView valueText = label(String.valueOf(restored) + suffix, 11, GREEN, true);
+        valueText.setGravity(Gravity.CENTER);
+        channel.addView(valueText, new LinearLayout.LayoutParams(-1, dp(24)));
+
+        VerticalFader fader = new VerticalFader(this, min, max, restored);
+        fader.setOnValueChanged(value -> {
+            valueText.setText(value + suffix);
+            change.changed(value);
+            audioPrefs.edit().putInt(key, value).apply();
         });
+        channel.addView(fader, new LinearLayout.LayoutParams(dp(42), 0, 1));
+
+        TextView nameText = label(name, 10, WHITE, true);
+        nameText.setGravity(Gravity.CENTER);
+        nameText.setMaxLines(2);
+        channel.addView(nameText, new LinearLayout.LayoutParams(-1, dp(38)));
+
         change.changed(restored);
     }
 
