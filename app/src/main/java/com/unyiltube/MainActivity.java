@@ -65,9 +65,26 @@ public class MainActivity extends Activity {
         startOverlayService();
         if(Build.VERSION.SDK_INT>=23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},701); else AudioOverlayService.startVisualizer();
     }
+    private static final int OVERLAY_PERMISSION_REQUEST=702;
     private void startOverlayService(){
+        if(Build.VERSION.SDK_INT>=23 && !Settings.canDrawOverlays(this)){
+            if(!overlayPrompted){
+                overlayPrompted=true;
+                Intent permission=new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:"+getPackageName()));
+                startActivityForResult(permission,OVERLAY_PERMISSION_REQUEST);
+            }
+            return;
+        }
         Intent i=new Intent(this,AudioOverlayService.class);
         if(Build.VERSION.SDK_INT>=26) startForegroundService(i); else startService(i);
+    }
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==OVERLAY_PERMISSION_REQUEST){
+            overlayPrompted=false;
+            if(Build.VERSION.SDK_INT<23 || Settings.canDrawOverlays(this)) startOverlayService();
+            else Toast.makeText(this,"Izin tampil di atas aplikasi lain harus diaktifkan agar panel UNYIL AUDIO muncul.",Toast.LENGTH_LONG).show();
+        }
     }
     @Override protected void onResume(){super.onResume();startOverlayService();if(Build.VERSION.SDK_INT<23||checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)AudioOverlayService.startVisualizer();}
     @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] grantResults){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==701&&grantResults.length>0&&grantResults[0]==PackageManager.PERMISSION_GRANTED)AudioOverlayService.startVisualizer();}
