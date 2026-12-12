@@ -371,15 +371,63 @@ public class MainActivity extends Activity {
     private void addTitle(String s){TextView t=label("🎚  "+s,16,WHITE,true);t.setPadding(dp(5),dp(12),dp(5),dp(5));panel.addView(t);}
     private interface Change{void set(int v);}
     private void addSlider(String name,int min,int max,int initial,Change action,String suffix){
-        if(strip==null){HorizontalScrollView hs=new HorizontalScrollView(this);hs.setHorizontalScrollBarEnabled(true);strip=new LinearLayout(this);strip.setPadding(dp(3),dp(8),dp(3),dp(8));hs.addView(strip);panel.addView(hs);}
-        String key="control_"+name.toLowerCase(Locale.US).replace(" ","_");int value=Math.max(min,Math.min(max,prefs.getInt(key,initial)));
-        int color=rgb[(strip.getChildCount()+2)%rgb.length];
-        LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setGravity(Gravity.CENTER);c.setPadding(dp(5),dp(7),dp(5),dp(7));c.setBackground(round(CARD,12));
-        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(dp(86),dp(210));cp.setMargins(dp(3),0,dp(3),0);strip.addView(c,cp);
-        TextView val=label(value+suffix,11,color,true);val.setGravity(Gravity.CENTER);c.addView(val,new LinearLayout.LayoutParams(-1,dp(25)));
-        VerticalFader f=new VerticalFader(min,max,value,color);f.setOnValueChanged(v->{val.setText(v+suffix);action.set(v);prefs.edit().putInt(key,v).apply();});
-        c.addView(f,new LinearLayout.LayoutParams(dp(42),0,1));
-        TextView n=label(name,10,WHITE,true);n.setGravity(Gravity.CENTER);c.addView(n,new LinearLayout.LayoutParams(-1,dp(34)));
+        String key="control_"+name.toLowerCase(Locale.US).replace(" ","_");
+        int value=Math.max(min,Math.min(max,prefs.getInt(key,initial)));
+        int color=rgb[Math.abs(name.hashCode())%rgb.length];
+
+        LinearLayout card=new LinearLayout(this);
+        card.setOrientation(1);
+        card.setPadding(dp(13),dp(10),dp(13),dp(10));
+        card.setBackground(round(CARD,15));
+        LinearLayout.LayoutParams cardLp=new LinearLayout.LayoutParams(-1,-2);
+        cardLp.setMargins(0,dp(5),0,dp(5));
+        panel.addView(card,cardLp);
+
+        LinearLayout header=new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title=label(name,13,WHITE,true);
+        header.addView(title,new LinearLayout.LayoutParams(0,dp(28),1));
+        TextView val=label(value+suffix,14,color,true);
+        val.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+        header.addView(val);
+        card.addView(header);
+
+        SeekBar slider=new SeekBar(this);
+        slider.setMax(Math.max(1,max-min));
+        slider.setProgress(value-min);
+        if(Build.VERSION.SDK_INT>=21){
+            slider.setProgressTintList(android.content.res.ColorStateList.valueOf(color));
+            slider.setThumbTintList(android.content.res.ColorStateList.valueOf(color));
+            slider.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(48,62,84)));
+        }
+        LinearLayout.LayoutParams seekLp=new LinearLayout.LayoutParams(-1,dp(36));
+        seekLp.setMargins(0,dp(2),0,dp(0));
+        card.addView(slider,seekLp);
+
+        LinearLayout scale=new LinearLayout(this);
+        scale.setGravity(Gravity.CENTER_VERTICAL);
+        TextView low=label(min+suffix,10,Color.LTGRAY,false);
+        TextView center=label("GESER UNTUK MENGATUR",9,Color.rgb(135,155,180),false);
+        center.setGravity(Gravity.CENTER);
+        TextView high=label(max+suffix,10,Color.LTGRAY,false);
+        high.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+        scale.addView(low,new LinearLayout.LayoutParams(0,dp(18),1));
+        scale.addView(center,new LinearLayout.LayoutParams(0,dp(18),2));
+        scale.addView(high,new LinearLayout.LayoutParams(0,dp(18),1));
+        card.addView(scale);
+
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar bar,int progress,boolean fromUser){
+                int v=min+progress;
+                val.setText(v+suffix);
+                if(fromUser){
+                    action.set(v);
+                    prefs.edit().putInt(key,v).apply();
+                }
+            }
+            public void onStartTrackingTouch(SeekBar bar){}
+            public void onStopTrackingTouch(SeekBar bar){}
+        });
         action.set(value);
     }
     private void applyGain(){applyOutputGain();}
