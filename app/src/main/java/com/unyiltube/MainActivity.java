@@ -147,39 +147,67 @@ public class MainActivity extends Activity {
         card.setBackground(round(Color.rgb(16,25,40),15));
         TextView heading=label("♫  SAMPLE PAD",15,Color.rgb(65,230,160),true);
         card.addView(heading,new LinearLayout.LayoutParams(-1,dp(32)));
-        card.addView(label("Pilih suara dari HP, lalu tekan PUTAR",10,Color.LTGRAY,false));
-        for(int i=0;i<sampleNames.length;i++){
-            final int slot=i;
+        card.addView(label("Pilih suara, lalu PUTAR",10,Color.LTGRAY,false));
+
+        int[] tileColors={
+            Color.rgb(220,65,105), Color.rgb(40,125,220),
+            Color.rgb(125,75,195), Color.rgb(25,155,135),
+            Color.rgb(220,125,35), Color.rgb(185,75,145)
+        };
+        for(int rowIndex=0;rowIndex<3;rowIndex++){
             LinearLayout row=new LinearLayout(this);
-            row.setOrientation(LinearLayout.VERTICAL);
-            row.setPadding(dp(5),dp(5),dp(5),dp(5));
-            row.setBackground(round(Color.rgb(25,37,54),10));
-            LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,dp(78));
-            rp.setMargins(0,dp(5),0,0);
-            card.addView(row,rp);
-            String saved=prefs.getString("sample_uri_"+slot,"");
-            TextView name=label(saved.isEmpty()?sampleNames[slot]:"AUDIO "+(slot+1)+" ✓",11,WHITE,true);
-            name.setGravity(Gravity.CENTER_VERTICAL);
-            row.addView(name,new LinearLayout.LayoutParams(-1,dp(24)));
-            LinearLayout buttons=new LinearLayout(this);
-            Button choose=new Button(this); choose.setText("PILIH"); choose.setTextSize(9); choose.setAllCaps(false);
-            Button play=new Button(this); play.setText("▶ PUTAR"); play.setTextSize(9); play.setAllCaps(false);
-            buttons.addView(choose,new LinearLayout.LayoutParams(0,dp(38),1));
-            buttons.addView(play,new LinearLayout.LayoutParams(0,dp(38),1));
-            row.addView(buttons);
-            choose.setOnClickListener(v->{
-                selectedSampleSlot=slot;
-                Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                pick.addCategory(Intent.CATEGORY_OPENABLE);
-                pick.setType("audio/*");
-                pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-                startActivityForResult(pick,SAMPLE_PICK_REQUEST);
-            });
-            play.setOnClickListener(v->playSample(slot));
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams rowLp=new LinearLayout.LayoutParams(-1,0,1f);
+            rowLp.setMargins(0,dp(6),0,0);
+            card.addView(row,rowLp);
+            for(int col=0;col<2;col++){
+                final int slot=rowIndex*2+col;
+                LinearLayout tile=new LinearLayout(this);
+                tile.setOrientation(LinearLayout.VERTICAL);
+                tile.setGravity(Gravity.CENTER);
+                tile.setPadding(dp(5),dp(5),dp(5),dp(5));
+                tile.setBackground(round(tileColors[slot],12));
+                LinearLayout.LayoutParams tileLp=new LinearLayout.LayoutParams(0,-1,1f);
+                tileLp.setMargins(col==0?0:dp(6),0,0,0);
+                row.addView(tile,tileLp);
+
+                String saved=prefs.getString("sample_uri_"+slot,"");
+                TextView name=label(saved.isEmpty()?sampleNames[slot]:sampleNames[slot]+" ✓",12,WHITE,true);
+                name.setGravity(Gravity.CENTER);
+                name.setMaxLines(2);
+                tile.addView(name,new LinearLayout.LayoutParams(-1,0,1f));
+
+                Button choose=new Button(this);
+                choose.setText("PILIH");
+                choose.setTextSize(9);
+                choose.setAllCaps(false);
+                Button play=new Button(this);
+                play.setText("▶ PUTAR");
+                play.setTextSize(9);
+                play.setAllCaps(false);
+                LinearLayout actions=new LinearLayout(this);
+                actions.setOrientation(LinearLayout.VERTICAL);
+                actions.addView(choose,new LinearLayout.LayoutParams(-1,dp(34)));
+                actions.addView(play,new LinearLayout.LayoutParams(-1,dp(34)));
+                tile.addView(actions,new LinearLayout.LayoutParams(-1,-2));
+
+                choose.setOnClickListener(v->{
+                    selectedSampleSlot=slot;
+                    Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    pick.addCategory(Intent.CATEGORY_OPENABLE);
+                    pick.setType("audio/*");
+                    pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                    startActivityForResult(pick,SAMPLE_PICK_REQUEST);
+                });
+                play.setOnClickListener(v->playSample(slot));
+            }
         }
-        Button stop=new Button(this); stop.setText("■ STOP SAMPLE"); stop.setAllCaps(false);
+        Button stop=new Button(this);
+        stop.setText("■ STOP SAMPLE");
+        stop.setAllCaps(false);
         stop.setOnClickListener(v->stopSample());
-        LinearLayout.LayoutParams stopLp=new LinearLayout.LayoutParams(-1,dp(44)); stopLp.setMargins(0,dp(7),0,0);
+        LinearLayout.LayoutParams stopLp=new LinearLayout.LayoutParams(-1,dp(42));
+        stopLp.setMargins(0,dp(7),0,0);
         card.addView(stop,stopLp);
         return card;
     }
