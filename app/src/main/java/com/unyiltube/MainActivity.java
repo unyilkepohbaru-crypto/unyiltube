@@ -13,6 +13,8 @@ import android.media.AudioManager;
 import android.media.audiofx.Equalizer;
 import android.media.audiofx.BassBoost;
 import android.media.audiofx.LoudnessEnhancer;
+import android.media.audiofx.Virtualizer;
+import android.media.audiofx.PresetReverb;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.content.SharedPreferences;
@@ -27,6 +29,9 @@ public class MainActivity extends Activity {
     private Equalizer eq;
     private BassBoost bassBoost;
     private LoudnessEnhancer loudnessEnhancer;
+    private Virtualizer virtualizer;
+    private PresetReverb reverb;
+    private boolean virtualizerOn=false, reverbOn=false;
     private final java.util.ArrayList<MountainEqView> graphViews=new java.util.ArrayList<>();
     private LinearLayout panel, strip;
     private short[] range, levels;
@@ -78,8 +83,10 @@ public class MainActivity extends Activity {
             panel.addView(label("10-BAND GRAPHIC EQUALIZER",16,WHITE,true));
             panel.addView(label("Satu grafik untuk audio kiri dan kanan (L + R)",11,Color.LTGRAY,false));
             addEffectSwitches();
+            addPresetControls();
             addSingleEqGraph();
             addFilterControls();
+            addSpatialEffects();
         }catch(Exception e){panel.addView(label("Equalizer sistem tidak tersedia pada HP ini.",13,Color.YELLOW,false));}
         addTitle("PENGUAT AUDIO");
         strip=null;
@@ -105,6 +112,55 @@ public class MainActivity extends Activity {
         }
         return nearest;
     }
+
+    private final String[] presetNames={"Normal","Classical","Dance","Straight","Folk","Heavy Metal","Hip Hop","Jazz","Pop","Rock","Acoustic","Bass Boost","Treble Boost","Vocal Boost","Headphone","Deep","Electronic","Latin","Loud","Lounge","Piano","R&B","Soft","Party"};
+    private final int[][] presetCurves={
+      {0,0,0,0,0,0,0,0,0,0},{4,3,1,0,-1,-1,2,3,3,2},{5,4,2,0,1,2,4,5,4,3},
+      {0,0,0,0,0,0,0,0,0,0},{2,1,0,1,2,1,0,1,2,2},{5,4,3,1,-1,1,3,4,5,4},
+      {5,4,2,1,-1,1,3,4,4,3},{3,2,1,0,-1,1,2,3,3,2},{2,3,4,2,0,0,2,3,3,2},
+      {4,3,2,0,-1,1,3,4,4,3},{1,2,3,2,0,1,2,2,1,1},{6,5,4,2,0,0,1,1,0,-1},
+      {-2,-1,0,1,2,3,4,5,6,6},{-1,-1,0,2,4,4,3,1,0,-1},{2,2,1,0,1,2,3,3,2,1},
+      {5,4,3,2,0,-1,0,2,3,3},{4,3,1,0,1,3,4,4,3,2},{3,3,2,1,0,1,2,3,3,2},
+      {5,4,3,2,1,2,3,4,4,3},{1,2,2,1,0,1,2,2,1,0},
+      {3,2,1,2,3,3,2,1,0,-1},{4,3,2,1,0,1,3,4,3,2},
+      {-1,0,1,1,0,0,1,1,0,-1},{4,3,2,1,0,2,4,5,4,3}
+    };
+    private void addPresetControls(){
+        LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(10),dp(9),dp(10),dp(9));card.setBackground(round(CARD,15));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(7),0,dp(7));panel.addView(card,lp);
+        card.addView(label("24 PRESET SUARA",14,WHITE,true));
+        Spinner sp=new Spinner(this);sp.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,presetNames));
+        sp.setSelection(Math.max(0,Math.min(23,prefs.getInt("selected_preset",0))));card.addView(sp);
+        sp.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+          public void onItemSelected(android.widget.AdapterView<?> a,View v,int pos,long id){prefs.edit().putInt("selected_preset",pos).apply();applyPreset(pos);}
+          public void onNothingSelected(android.widget.AdapterView<?> a){}
+        });
+    }
+    private void applyPreset(int preset){
+        if(eqCurve==null||range==null)return;
+        int[] curve=presetCurves[Math.max(0,Math.min(23,preset))];
+        for(int i=0;i<EQ_POINTS;i++){int v=curve[i]*100;eqCurve[i]=(short)Math.max(range[0],Math.min(range[1],v));prefs.edit().putInt("eq_point_"+i,eqCurve[i]).apply();}
+        updateLevelsFromCurve();applyEq();for(MountainEqView g:graphViews)g.invalidate();
+    }
+    private void addSpatialEffects(){
+        LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(10),dp(8),dp(10),dp(10));card.setBackground(round(CARD,15));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(7),0,dp(7));panel.addView(card,lp);
+        card.addView(label("EFEK AUDIO SPASIAL",14,WHITE,true));
+        virtualizer=AudioOverlayService.getVirtualizer();virtualizerOn=prefs.getBoolean("virtualizer_on",false);
+        addEffectToggle(card,"VIRTUALIZER 3D","virtualizer_on",virtualizerOn,on->{virtualizerOn=on;try{if(virtualizer!=null)virtualizer.setEnabled(on);}catch(Exception ignored){}});
+        addSlider("3D STRENGTH",0,1000,prefs.getInt("virtualizer_strength",500),v->{try{if(virtualizer!=null){virtualizer.setStrength((short)v);virtualizer.setEnabled(virtualizerOn);}}catch(Exception ignored){}prefs.edit().putInt("virtualizer_strength",v).apply();},"%");
+        reverb=AudioOverlayService.getReverb();reverbOn=prefs.getBoolean("reverb_on",false);
+        addEffectToggle(card,"REVERB","reverb_on",reverbOn,on->{reverbOn=on;try{if(reverb!=null)reverb.setEnabled(on);}catch(Exception ignored){}});
+        Spinner rv=new Spinner(this);String[] names={"No Reverb","Small Room","Medium Room","Large Room","Medium Hall","Large Hall","Plate"};
+        short[] vals={PresetReverb.PRESET_NONE,PresetReverb.PRESET_SMALLROOM,PresetReverb.PRESET_MEDIUMROOM,PresetReverb.PRESET_LARGEROOM,PresetReverb.PRESET_MEDIUMHALL,PresetReverb.PRESET_LARGEHALL,PresetReverb.PRESET_PLATE};
+        rv.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,names));
+        int saved=prefs.getInt("reverb_preset",0),idx=0;for(int i=0;i<vals.length;i++)if(vals[i]==saved)idx=i;rv.setSelection(idx);card.addView(rv);
+        rv.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+          public void onItemSelected(android.widget.AdapterView<?> a,View v,int pos,long id){try{if(reverb!=null){reverb.setPreset(vals[pos]);reverb.setEnabled(reverbOn);}}catch(Exception ignored){}prefs.edit().putInt("reverb_preset",vals[pos]).apply();}
+          public void onNothingSelected(android.widget.AdapterView<?> a){}
+        });
+    }
+
     private void addEffectSwitches(){
         LinearLayout card=new LinearLayout(this); card.setOrientation(1); card.setPadding(dp(10),dp(8),dp(10),dp(8)); card.setBackground(round(CARD,14));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.setMargins(0,dp(7),0,dp(7)); panel.addView(card,lp);
