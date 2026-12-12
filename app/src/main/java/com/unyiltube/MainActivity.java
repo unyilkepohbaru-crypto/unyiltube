@@ -129,6 +129,11 @@ public class MainActivity extends Activity {
             bands = equalizer.getNumberOfBands();
             bandLevels = new short[bands];
             for (short i = 0; i < bands; i++) bandLevels[i] = equalizer.getBandLevel(i);
+            bandInfo = label("Equalizer HP: " + bands + " band tersedia", 12, Color.LTGRAY, false);
+            audioPanel.addView(bandInfo);
+            addVerticalBands();
+
+            addSectionTitle("PENGATURAN NADA (DI BAWAH EQUALIZER)");
             addSlider("Gain / Preamp", -12, 12, 0, value -> {
                 gainDb = value;
                 applyGain();
@@ -137,9 +142,6 @@ public class MainActivity extends Activity {
             addSlider("Bass", -12, 12, 0, value -> applyRange(60, 250, value), " dB");
             addSlider("Mid", -12, 12, 0, value -> applyRange(250, 4000, value), " dB");
             addSlider("Treble", -12, 12, 0, value -> applyRange(4000, 20000, value), " dB");
-            bandInfo = label("Equalizer HP: " + bands + " band tersedia", 12, Color.LTGRAY, false);
-            audioPanel.addView(bandInfo);
-            addVerticalBands();
         } catch (Exception e) {
             audioPanel.addView(label("Equalizer sistem tidak tersedia pada HP ini.", 13, Color.YELLOW, false));
         }
