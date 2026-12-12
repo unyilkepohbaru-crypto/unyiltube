@@ -194,8 +194,9 @@ public class MainActivity extends Activity {
             LinearLayout cell = new LinearLayout(this);
             cell.setOrientation(LinearLayout.VERTICAL);
             cell.setGravity(Gravity.CENTER);
-            TextView val = label("0", 10, WHITE, false);
-            VerticalFader fader = new VerticalFader(this, bandRange[0], bandRange[1], bandLevels[i]);
+            TextView val = label(String.valueOf(bandLevels[i] / 100) + "dB", 10, rgbColor(i), true);
+            int bandColor = rgbColor(i);
+            VerticalFader fader = new VerticalFader(this, bandRange[0], bandRange[1], bandLevels[i], bandColor);
             fader.setOnValueChanged(value -> {
                 setBand(band, value);
                 val.setText(String.valueOf(value / 100) + "dB");
@@ -261,11 +262,12 @@ public class MainActivity extends Activity {
         channelParams.setMargins(dp(3), 0, dp(3), 0);
         mixerStrip.addView(channel, channelParams);
 
-        TextView valueText = label(String.valueOf(restored) + suffix, 11, GREEN, true);
+        int channelColor = rgbColor(mixerStrip.getChildCount() + 1);
+        TextView valueText = label(String.valueOf(restored) + suffix, 11, channelColor, true);
         valueText.setGravity(Gravity.CENTER);
         channel.addView(valueText, new LinearLayout.LayoutParams(-1, dp(24)));
 
-        VerticalFader fader = new VerticalFader(this, min, max, restored);
+        VerticalFader fader = new VerticalFader(this, min, max, restored, channelColor);
         fader.setOnValueChanged(value -> {
             valueText.setText(value + suffix);
             change.changed(value);
@@ -306,13 +308,19 @@ public class MainActivity extends Activity {
     private int dp(float value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
     private interface ValueChange { void changed(int value); }
 
+    private int rgbColor(int index) {
+        int[] colors = { Color.rgb(255, 55, 95), Color.rgb(255, 145, 35), Color.rgb(255, 220, 45), Color.rgb(65, 230, 115), Color.rgb(35, 205, 255), Color.rgb(65, 115, 255), Color.rgb(180, 75, 255), Color.rgb(255, 65, 190) };
+        return colors[Math.floorMod(index, colors.length)];
+    }
+
     private class VerticalFader extends View {
         private final Paint paint = new Paint(3);
+        private final int accentColor;
         private final int min, max;
         private int value;
         private java.util.function.IntConsumer listener;
-        VerticalFader(android.content.Context c, int min, int max, int initial) {
-            super(c); this.min=min; this.max=max; this.value=initial;
+        VerticalFader(android.content.Context c, int min, int max, int initial, int accentColor) {
+            super(c); this.min=min; this.max=max; this.value=initial; this.accentColor=accentColor;
             setLayerType(View.LAYER_TYPE_SOFTWARE, null);
         }
         void setOnValueChanged(java.util.function.IntConsumer l) { listener=l; }
@@ -323,8 +331,9 @@ public class MainActivity extends Activity {
             c.drawLine(cx, top, cx, bottom, paint);
             float ratio=(float)(value-min)/Math.max(1,max-min);
             float y=bottom-ratio*(bottom-top);
-            paint.setColor(GREEN); c.drawLine(cx, y, cx, bottom, paint);
-            paint.setColor(WHITE); c.drawCircle(cx,y,dp(7),paint);
+            paint.setColor(accentColor); c.drawLine(cx, y, cx, bottom, paint);
+            paint.setColor(accentColor); c.drawCircle(cx,y,dp(7),paint);
+            paint.setColor(WHITE); c.drawCircle(cx,y,dp(3),paint);
         }
         public boolean onTouchEvent(MotionEvent e) {
             if (e.getAction()==MotionEvent.ACTION_DOWN || e.getAction()==MotionEvent.ACTION_MOVE || e.getAction()==MotionEvent.ACTION_UP) {
