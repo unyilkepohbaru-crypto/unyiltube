@@ -104,7 +104,9 @@ public class MainActivity extends Activity {
         lockButton=new Button(this); lockButton.setTextSize(10); lockButton.setAllCaps(false); lockButton.setMinWidth(0); lockButton.setMinimumWidth(0);
         actionRow.addView(saveButton,new LinearLayout.LayoutParams(0,dp(38),1));
         actionRow.addView(lockButton,new LinearLayout.LayoutParams(0,dp(38),1));
-        root.addView(actionRow,0);
+        LinearLayout.LayoutParams actionRowLp=new LinearLayout.LayoutParams(-1,-2);
+        actionRowLp.topMargin=dp(10); // Turunkan tombol simpan dan kunci sekitar 1 cm.
+        root.addView(actionRow,actionRowLp);
         saveButton.setOnClickListener(v->{
             boolean ok=saveAllSettings();
             Toast.makeText(this,ok?"Pengaturan berhasil disimpan permanen":"Gagal menyimpan pengaturan",Toast.LENGTH_SHORT).show();
