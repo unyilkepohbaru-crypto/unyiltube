@@ -85,6 +85,7 @@ public class MainActivity extends Activity {
 
         View youtube=createYouTubeSection();
         LinearLayout.LayoutParams youtubeLp=new LinearLayout.LayoutParams(-1,0,1.15f);
+        youtubeLp.topMargin=dp(10); // Turunkan area YouTube sedikit dari tepi atas.
         youtubeLp.bottomMargin=dp(7);
         root.addView(youtube,youtubeLp);
 
