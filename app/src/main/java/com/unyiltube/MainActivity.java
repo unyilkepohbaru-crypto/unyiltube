@@ -115,7 +115,7 @@ public class MainActivity extends Activity {
         youtubeWebView.setWebChromeClient(new WebChromeClient());
         youtubeWebView.setWebViewClient(new WebViewClient());
         youtubeWebView.setBackgroundColor(Color.BLACK);
-        card.addView(youtubeWebView,new LinearLayout.LayoutParams(-1,dp(303)));
+        card.addView(youtubeWebView,new LinearLayout.LayoutParams(-1,dp(417)));
         youtubeWebView.loadUrl("https://m.youtube.com/");
         return card;
     }
