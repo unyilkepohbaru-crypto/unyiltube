@@ -100,7 +100,8 @@ public class MainActivity extends Activity {
              .putInt("control_sub_bass",prefs.getInt("control_sub_bass",0))
              .putInt("control_bass",prefs.getInt("control_bass",0))
              .putInt("control_mid",prefs.getInt("control_mid",0))
-             .putInt("control_treble",prefs.getInt("control_treble",0))
+             .putInt("control_treble",prefs.getInt("control_treble",prefs.getInt("control_high",0)))
+             .putInt("control_high",prefs.getInt("control_treble",prefs.getInt("control_high",0)))
              .putInt("control_bass_boost",prefs.getInt("control_bass_boost",0))
              .putLong("last_manual_save",System.currentTimeMillis());
             if(levels!=null)for(int i=0;i<levels.length;i++)e.putInt("band_"+i,levels[i]);
@@ -257,7 +258,7 @@ public class MainActivity extends Activity {
             LinearLayout slot=new LinearLayout(this);slot.setOrientation(1);slot.setGravity(Gravity.CENTER);
             TextView cap=label(labels[i],9,Color.LTGRAY,true);cap.setGravity(Gravity.CENTER);slot.addView(cap);
             VerticalFader fader=new VerticalFader(range[0],range[1],levels[bandIndex],Color.rgb(0,190,255));
-            fader.setOnValueChanged(v->{levels[bandIndex]=(short)v;applyEq();prefs.edit().putInt("band_"+bandIndex,v).apply();});
+            fader.setOnValueChanged(v->{levels[bandIndex]=(short)v;applyEq();prefs.edit().putInt("band_"+bandIndex,v).commit();});
             slot.addView(fader,new LinearLayout.LayoutParams(dp(35),dp(92)));
             LinearLayout.LayoutParams sl=new LinearLayout.LayoutParams(0,-1,1);faders.addView(slot,sl);
         }
@@ -581,7 +582,8 @@ public class MainActivity extends Activity {
     private interface Change{void set(int v);}
     private void addSlider(String name,int min,int max,int initial,Change action,String suffix){
         String key="control_"+name.toLowerCase(Locale.US).replace(" ","_");
-        int value=Math.max(min,Math.min(max,prefs.getInt(key,initial)));
+        int savedValue=prefs.getInt(key,key.equals("control_treble")?prefs.getInt("control_high",initial):initial);
+        int value=Math.max(min,Math.min(max,savedValue));
         int color=rgb[Math.abs(name.hashCode())%rgb.length];
 
         LinearLayout card=new LinearLayout(this);
@@ -604,7 +606,10 @@ public class MainActivity extends Activity {
         RotaryKnob knob=new RotaryKnob(min,max,value,color,suffix,v->{
             val.setText(v+suffix);
             action.set(v);
-            prefs.edit().putInt(key,v).apply();
+            android.content.SharedPreferences.Editor save=prefs.edit().putInt(key,v);
+            if(key.equals("control_treble"))save.putInt("control_high",v);
+            // commit() memastikan nilai knob langsung tersimpan ke memori permanen.
+            save.commit();
         });
         LinearLayout.LayoutParams knobLp=new LinearLayout.LayoutParams(dp(184),dp(184));
         knobLp.gravity=Gravity.CENTER;
@@ -696,7 +701,7 @@ public class MainActivity extends Activity {
         if(loudnessEnhancer==null)return;
         try{int gainMb=powerBoostOn?Math.max(-1200,Math.min(600,gain*100)):0;loudnessEnhancer.setTargetGain(gainMb);loudnessEnhancer.setEnabled(powerBoostOn&&gainMb!=0);}catch(Exception ignored){}
     }
-    private void applyRange(int low,int high,int db){if(eq==null)return;for(short i=0;i<bands;i++){int hz=eq.getCenterFreq(i)/1000;if(hz>=low&&hz<high){int v=Math.max(range[0],Math.min(range[1],db*100));levels[i]=(short)v;try{eq.setBandLevel(i,(short)v);}catch(Exception ignored){}prefs.edit().putInt("band_"+i,v).apply();}}applyEq();}
+    private void applyRange(int low,int high,int db){if(eq==null)return;for(short i=0;i<bands;i++){int hz=eq.getCenterFreq(i)/1000;if(hz>=low&&hz<high){int v=Math.max(range[0],Math.min(range[1],db*100));levels[i]=(short)v;try{eq.setBandLevel(i,(short)v);}catch(Exception ignored){}prefs.edit().putInt("band_"+i,v).commit();}}applyEq();}
     private TextView label(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setGravity(Gravity.CENTER_VERTICAL);return t;}
     private GradientDrawable round(int color,int r){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(r));d.setStroke(dp(1),Color.rgb(48,68,96));return d;}
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
