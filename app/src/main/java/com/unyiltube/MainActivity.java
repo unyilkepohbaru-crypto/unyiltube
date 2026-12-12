@@ -18,7 +18,7 @@ import android.media.audiofx.PresetReverb;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.content.SharedPreferences;
-import android.content.Intent;
+import android.content.Intent;\nimport android.net.Uri;\nimport android.provider.Settings;
 import android.os.Build;
 import android.Manifest;
 import android.content.pm.PackageManager;
@@ -33,7 +33,7 @@ public class MainActivity extends Activity {
     private LoudnessEnhancer loudnessEnhancer;
     private Virtualizer virtualizer;
     private PresetReverb reverb;
-    private boolean virtualizerOn=false, reverbOn=false;
+    private boolean virtualizerOn=false, reverbOn=false;\n    private boolean overlayPrompted=false;
     private final java.util.ArrayList<MountainEqView> graphViews=new java.util.ArrayList<>();
     private LinearLayout panel, strip;
     private short[] range, levels;
