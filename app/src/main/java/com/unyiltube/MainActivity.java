@@ -45,7 +45,6 @@ public class MainActivity extends Activity {
     private boolean settingsLocked=false;
     private Button saveButton, lockButton;
     private WebView youtubeWebView;
-    private EditText youtubeSearchInput;
     private final java.util.ArrayList<MountainEqView> graphViews=new java.util.ArrayList<>();
     private LinearLayout panel, strip;
     private short[] range, levels;
@@ -105,27 +104,6 @@ public class MainActivity extends Activity {
         TextView heading=label("▶  YOUTUBE",15,Color.WHITE,true);
         card.addView(heading,new LinearLayout.LayoutParams(-1,dp(28)));
 
-        LinearLayout searchRow=new LinearLayout(this);
-        searchRow.setGravity(Gravity.CENTER_VERTICAL);
-        Button back=new Button(this);
-        back.setText("‹");back.setTextSize(22);back.setAllCaps(false);back.setMinWidth(0);back.setMinimumWidth(0);
-        searchRow.addView(back,new LinearLayout.LayoutParams(dp(48),dp(46)));
-        youtubeSearchInput=new EditText(this);
-        youtubeSearchInput.setSingleLine(true);
-        youtubeSearchInput.setTextSize(14);
-        youtubeSearchInput.setTextColor(Color.WHITE);
-        youtubeSearchInput.setHintTextColor(Color.LTGRAY);
-        youtubeSearchInput.setHint("Cari video di YouTube");
-        youtubeSearchInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        youtubeSearchInput.setPadding(dp(10),0,dp(8),0);
-        youtubeSearchInput.setBackground(round(Color.rgb(31,43,60),22));
-        searchRow.addView(youtubeSearchInput,new LinearLayout.LayoutParams(0,dp(44),1));
-        Button search=new Button(this);
-        search.setText("CARI");search.setTextSize(11);search.setAllCaps(false);search.setMinWidth(0);search.setMinimumWidth(0);
-        LinearLayout.LayoutParams searchLp=new LinearLayout.LayoutParams(dp(68),dp(44));searchLp.setMargins(dp(5),0,0,0);
-        searchRow.addView(search,searchLp);
-        card.addView(searchRow);
-
         youtubeWebView=new WebView(this);
         WebSettings settings=youtubeWebView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -138,20 +116,6 @@ public class MainActivity extends Activity {
         youtubeWebView.setWebViewClient(new WebViewClient());
         youtubeWebView.setBackgroundColor(Color.BLACK);
         card.addView(youtubeWebView,new LinearLayout.LayoutParams(-1,dp(303)));
-        Runnable doSearch=()->{
-            String query=youtubeSearchInput.getText().toString().trim();
-            if(query.isEmpty())youtubeWebView.loadUrl("https://m.youtube.com/");
-            else youtubeWebView.loadUrl("https://m.youtube.com/results?search_query="+Uri.encode(query));
-        };
-        search.setOnClickListener(v->doSearch.run());
-        youtubeSearchInput.setOnEditorActionListener((v,action,event)->{
-            if(action==EditorInfo.IME_ACTION_SEARCH){((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(youtubeSearchInput.getWindowToken(),0);doSearch.run();return true;}
-            return false;
-        });
-        back.setOnClickListener(v->{
-            if(youtubeWebView!=null&&youtubeWebView.canGoBack())youtubeWebView.goBack();
-            else if(youtubeWebView!=null)youtubeWebView.loadUrl("https://m.youtube.com/");
-        });
         youtubeWebView.loadUrl("https://m.youtube.com/");
         return card;
     }
@@ -312,15 +276,6 @@ public class MainActivity extends Activity {
         WaveStrip wave=new WaveStrip();
         LinearLayout.LayoutParams waveLp=new LinearLayout.LayoutParams(-1,dp(90));
         waveLp.setMargins(0,dp(3),0,dp(5));shell.addView(wave,waveLp);
-
-        LinearLayout controls=new LinearLayout(this);controls.setGravity(Gravity.CENTER);
-        controls.setBackground(round(Color.rgb(25,31,42),12));
-        shell.addView(controls,new LinearLayout.LayoutParams(-1,dp(150)));
-        int volMax=audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-        int volNow=audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
-        addConsoleKnob(controls,"VOL",0,volMax,volNow,Color.rgb(35,190,255),v->audioManager.setStreamVolume(AudioManager.STREAM_MUSIC,v,0));
-        addConsoleKnob(controls,"BOOST",-12,6,prefs.getInt("control_volume_boost",3),Color.rgb(35,190,255),v->{gain=v;applyOutputGain();prefs.edit().putInt("control_volume_boost",v).apply();});
-        addConsoleKnob(controls,"BASS",0,1000,prefs.getInt("control_bass_boost",0),Color.rgb(35,190,255),v->{try{if(bassBoost==null)bassBoost=AudioOverlayService.getBassBoost();if(bassBoost!=null){bassBoost.setStrength((short)v);bassBoost.setEnabled(bassBoostOn);}}catch(Exception ignored){}prefs.edit().putInt("control_bass_boost",v).apply();});
 
         SpectrumBarsView spectrum=new SpectrumBarsView();
         LinearLayout.LayoutParams spectrumLp=new LinearLayout.LayoutParams(-1,dp(88));
