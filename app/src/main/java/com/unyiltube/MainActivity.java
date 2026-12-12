@@ -70,8 +70,8 @@ public class MainActivity extends Activity {
         try{
             eq=new Equalizer(0,0); eq.setEnabled(true); range=eq.getBandLevelRange(); bands=eq.getNumberOfBands(); levels=new short[bands];
             for(short i=0;i<bands;i++){levels[i]=(short)prefs.getInt("band_"+i,eq.getBandLevel(i)); eq.setBandLevel(i,levels[i]);}
-            panel.addView(label("DUAL STEREO EQUALIZER  •  L / R",16,WHITE,true));
-            panel.addView(label("Kiri (L) dan kanan (R) • pengaturan LINK, selalu sama",11,Color.LTGRAY,false));
+            panel.addView(label("DUAL EQUALIZER  •  L / R",16,WHITE,true));
+            panel.addView(label("Kiri (L) dan kanan (R) • fader tidak saling mengikuti",11,Color.LTGRAY,false));
             addEqFaders("CHANNEL L",leftFaders);
             addEqFaders("CHANNEL R",rightFaders);
             addFilterControls();
@@ -99,7 +99,7 @@ public class MainActivity extends Activity {
             LinearLayout cell=new LinearLayout(this); cell.setOrientation(1); cell.setGravity(Gravity.CENTER);
             TextView val=label((levels[i]/100)+"dB",10,color,true);
             VerticalFader f=new VerticalFader(range[0],range[1],levels[i],color); linked.add(f);
-            f.setOnValueChanged(v->{levels[band]=(short)v;applyEq(); prefs.edit().putInt("band_"+band,v).apply();val.setText((v/100)+"dB");java.util.ArrayList<VerticalFader> other=(linked==leftFaders?rightFaders:leftFaders);if(band<other.size())other.get(band).setLinkedValue(v);});
+            f.setOnValueChanged(v->{levels[band]=(short)v;applyEq(); prefs.edit().putInt("band_"+band,v).apply();val.setText((v/100)+"dB");});
             cell.addView(val); cell.addView(f,new LinearLayout.LayoutParams(dp(25),dp(145)));
             cell.addView(label(hz>=1000?String.format(Locale.US,"%.1fk",hz/1000f):String.valueOf(hz),9,Color.LTGRAY,false));
             row.addView(cell,new LinearLayout.LayoutParams(dp(40),-2));
