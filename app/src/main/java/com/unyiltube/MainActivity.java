@@ -33,8 +33,10 @@ public class MainActivity extends Activity {
     private final java.util.ArrayList<MountainEqView> graphViews=new java.util.ArrayList<>();
     private LinearLayout panel, strip;
     private short[] range, levels;
-    private short[] leftCurve, rightCurve;
-    private float[] leftPositions, rightPositions;
+    private static final int EQ_POINTS=10;
+    private static final int[] EQ_FREQS={20,50,100,200,500,1000,2000,5000,10000,20000};
+    private short[] eqCurve;
+    private float[] eqPositions;
     private short bands;
     private final java.util.ArrayList<VerticalFader> leftFaders=new java.util.ArrayList<>();
     private final java.util.ArrayList<VerticalFader> rightFaders=new java.util.ArrayList<>();
@@ -113,17 +115,15 @@ public class MainActivity extends Activity {
         try{
             eq=AudioOverlayService.getEqualizer(); eq.setEnabled(true); range=eq.getBandLevelRange(); bands=eq.getNumberOfBands(); levels=new short[bands];
             for(short i=0;i<bands;i++){levels[i]=(short)prefs.getInt("band_"+i,eq.getBandLevel(i)); eq.setBandLevel(i,levels[i]);}
-            leftCurve=levels.clone(); rightCurve=levels.clone();
-            leftPositions=new float[bands]; rightPositions=new float[bands];
-            for(int i=0;i<bands;i++){
-                float def=bands<=1?0.5f:(float)i/(bands-1);
-                leftPositions[i]=prefs.getFloat("left_x_"+i,def);
-                rightPositions[i]=prefs.getFloat("right_x_"+i,def);
+            eqCurve=new short[EQ_POINTS]; eqPositions=new float[EQ_POINTS];
+            for(int i=0;i<EQ_POINTS;i++){
+                eqCurve[i]= (short)prefs.getInt("eq_point_"+i,levelForFrequency(EQ_FREQS[i]));
+                float def=(float)(Math.log(EQ_FREQS[i]/20.0)/Math.log(1000.0));
+                eqPositions[i]=prefs.getFloat("eq_x_"+i,def);
             }
-            panel.addView(label("DUAL EQUALIZER  •  L / R",16,WHITE,true));
-            panel.addView(label("Kiri (L) dan kanan (R) • fader tidak saling mengikuti",11,Color.LTGRAY,false));
-            addEqFaders("CHANNEL L",leftFaders);
-            addEqFaders("CHANNEL R",rightFaders);
+            panel.addView(label("10-BAND GRAPHIC EQUALIZER",16,WHITE,true));
+            panel.addView(label("Satu grafik untuk audio kiri dan kanan (L + R)",11,Color.LTGRAY,false));
+            addSingleEqGraph();
             addFilterControls();
         }catch(Exception e){panel.addView(label("Equalizer sistem tidak tersedia pada HP ini.",13,Color.YELLOW,false));}
         addTitle("KONTROL MIXER");
@@ -140,6 +140,53 @@ public class MainActivity extends Activity {
         TextView note=label("Catatan: jumlah band dan efek audio mengikuti kemampuan HP. Pengaruh equalizer ke aplikasi lain bergantung dukungan sistem Android.",11,Color.LTGRAY,false);
         note.setPadding(dp(10),dp(12),dp(10),dp(12)); note.setBackground(round(Color.rgb(8,55,43),14)); panel.addView(note);
     }
+    private short levelForFrequency(int frequency){
+        if(bands<=0)return 0;
+        short nearest=0; int distance=Integer.MAX_VALUE;
+        for(short i=0;i<bands;i++){
+            int hz=Math.max(1,eq.getCenterFreq(i)/1000);
+            int d=Math.abs((int)Math.round(Math.log(hz)-Math.log(frequency)));
+            if(d<distance){distance=d;nearest=levels[i];}
+        }
+        return nearest;
+    }
+    private void addSingleEqGraph(){
+        LinearLayout card=new LinearLayout(this);
+        card.setOrientation(1); card.setPadding(dp(10),dp(9),dp(10),dp(9));
+        card.setBackground(round(CARD,16));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+        lp.setMargins(0,dp(7),0,dp(7)); panel.addView(card,lp);
+        card.addView(label("♫  UNIFIED EQ  •  10 TITIK",14,Color.rgb(40,220,255),true));
+        card.addView(label("Geser 10 titik untuk mengatur kurva suara L + R bersama",10,Color.LTGRAY,false));
+        card.addView(label("EQ SELALU ON",11,Color.rgb(65,230,115),true));
+        MountainEqView graph=new MountainEqView(eqCurve,eqPositions,range[0],range[1],
+            Color.rgb(40,220,255),(point,v)->{
+                eqCurve[point]=v.shortValue();
+                prefs.edit().putInt("eq_point_"+point,v).apply();
+                updateLevelsFromCurve();
+                applyEq();
+            });
+        graphViews.add(graph);
+        card.addView(graph,new LinearLayout.LayoutParams(-1,dp(248)));
+    }
+    private void updateLevelsFromCurve(){
+        if(eq==null||bands<=0||eqCurve==null)return;
+        for(short band=0;band<bands;band++){
+            int hz=Math.max(20,eq.getCenterFreq(band)/1000);
+            double logHz=Math.log(hz), value=eqCurve[0];
+            for(int p=0;p<EQ_POINTS-1;p++){
+                double a=Math.log(EQ_FREQS[p]),b=Math.log(EQ_FREQS[p+1]);
+                if(logHz>=a && logHz<=b){
+                    double t=(logHz-a)/(b-a);
+                    value=eqCurve[p]+(eqCurve[p+1]-eqCurve[p])*t;
+                    break;
+                }
+                if(logHz>Math.log(EQ_FREQS[EQ_POINTS-1]))value=eqCurve[EQ_POINTS-1];
+            }
+            levels[band]=(short)Math.max(range[0],Math.min(range[1],Math.round(value)));
+        }
+    }
+
     private void addEqFaders(String channel,java.util.ArrayList<VerticalFader> linked){
         LinearLayout card=new LinearLayout(this);
         card.setOrientation(1); card.setPadding(dp(10),dp(9),dp(10),dp(9));
@@ -250,7 +297,7 @@ public class MainActivity extends Activity {
                 int v=min+Math.round(ratio*(max-min));
                 values[active]=(short)v;
                 final int idx=active;
-                prefs.edit().putFloat((lineColor==Color.rgb(40,220,255)?"left_x_":"right_x_")+idx,positions[idx]).apply();
+                prefs.edit().putFloat("eq_x_"+idx,positions[idx]).apply();
                 changed.accept(idx,v);invalidate();return true;
             }
             if(e.getAction()==MotionEvent.ACTION_UP || e.getAction()==MotionEvent.ACTION_CANCEL){
