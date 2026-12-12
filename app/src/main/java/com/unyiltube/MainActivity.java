@@ -141,11 +141,29 @@ public class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
-        settings.setLoadWithOverviewMode(true);
-        settings.setUseWideViewPort(true);
+        // Gunakan ukuran asli kolom tengah, jangan mengecilkan halaman agar seluruh halaman muat.
+        settings.setLoadWithOverviewMode(false);
+        settings.setUseWideViewPort(false);
         settings.setSupportZoom(false);
         youtubeWebView.setWebChromeClient(new WebChromeClient());
-        youtubeWebView.setWebViewClient(new WebViewClient());
+        youtubeWebView.setWebViewClient(new WebViewClient(){
+            @Override public void onPageFinished(WebView view,String url){
+                super.onPageFinished(view,url);
+                String fitScript = "(function(){"
+                    + "var meta=document.querySelector('meta[name=viewport]');"
+                    + "if(!meta){meta=document.createElement('meta');meta.name='viewport';document.head.appendChild(meta);}"
+                    + "meta.content='width=device-width, initial-scale=1.0, maximum-scale=1.0';"
+                    + "var css='html,body{width:100%!important;max-width:100%!important;margin:0!important;padding:0!important;overflow-x:hidden!important;}"
+                    + 'ytm-player,#player,#player-container-id,.player-container{width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;}'
+                    + '.html5-video-container{width:100%!important;max-width:none!important;aspect-ratio:16/9!important;}'
+                    + 'video{width:100%!important;max-width:100%!important;height:auto!important;aspect-ratio:16/9!important;object-fit:contain!important;}';"
+                    + "var style=document.getElementById('unyil-player-fit');"
+                    + "if(!style){style=document.createElement('style');style.id='unyil-player-fit';document.head.appendChild(style);}"
+                    + "style.textContent=css;"
+                    + "})();";
+                view.evaluateJavascript(fitScript,null);
+            }
+        });
         youtubeWebView.setBackgroundColor(Color.BLACK);
         card.addView(youtubeWebView,new LinearLayout.LayoutParams(-1,0,1f));
         youtubeWebView.loadUrl("https://m.youtube.com/");
