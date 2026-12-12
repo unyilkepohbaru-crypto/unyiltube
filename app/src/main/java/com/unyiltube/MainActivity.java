@@ -34,6 +34,8 @@ public class MainActivity extends Activity {
     private LinearLayout panel, strip;
     private short[] range, levels;
     private short[] leftCurve, rightCurve;
+    private float[] leftPositions, rightPositions;
+    private boolean leftEqOn=true, rightEqOn=true;
     private short bands;
     private final java.util.ArrayList<VerticalFader> leftFaders=new java.util.ArrayList<>();
     private final java.util.ArrayList<VerticalFader> rightFaders=new java.util.ArrayList<>();
@@ -113,6 +115,13 @@ public class MainActivity extends Activity {
             eq=new Equalizer(0,0); eq.setEnabled(true); range=eq.getBandLevelRange(); bands=eq.getNumberOfBands(); levels=new short[bands];
             for(short i=0;i<bands;i++){levels[i]=(short)prefs.getInt("band_"+i,eq.getBandLevel(i)); eq.setBandLevel(i,levels[i]);}
             leftCurve=levels.clone(); rightCurve=levels.clone();
+            leftPositions=new float[bands]; rightPositions=new float[bands];
+            for(int i=0;i<bands;i++){
+                float def=bands<=1?0.5f:(float)i/(bands-1);
+                leftPositions[i]=prefs.getFloat("left_x_"+i,def);
+                rightPositions[i]=prefs.getFloat("right_x_"+i,def);
+            }
+            leftEqOn=prefs.getBoolean("left_eq_on",true); rightEqOn=prefs.getBoolean("right_eq_on",true);
             panel.addView(label("DUAL EQUALIZER  •  L / R",16,WHITE,true));
             panel.addView(label("Kiri (L) dan kanan (R) • fader tidak saling mengikuti",11,Color.LTGRAY,false));
             addEqFaders("CHANNEL L",leftFaders);
@@ -143,9 +152,23 @@ public class MainActivity extends Activity {
         TextView heading=label((isLeft?"◀  ":"▶  ")+channel+"  •  GRAPHIC EQ",14,
             isLeft?Color.rgb(40,220,255):Color.rgb(255,75,190),true);
         card.addView(heading);
-        card.addView(label("Geser titik frekuensi untuk membentuk kurva gunung",10,Color.LTGRAY,false));
+        card.addView(label("Geser titik kiri/kanan untuk posisi • atas/bawah untuk gain",10,Color.LTGRAY,false));
+        CheckBox power=new CheckBox(this);
+        power.setText("EQ "+(isLeft?"L":"R")+"  ON");
+        power.setTextColor(Color.rgb(65,230,115));
+        power.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(65,230,115)));
+        power.setChecked(isLeft?leftEqOn:rightEqOn);
+        card.addView(power);
+        power.setOnCheckedChangeListener((button,checked)->{
+            if(isLeft){leftEqOn=checked;prefs.edit().putBoolean("left_eq_on",checked).apply();}
+            else{rightEqOn=checked;prefs.edit().putBoolean("right_eq_on",checked).apply();}
+            power.setText("EQ "+(isLeft?"L":"R")+"  "+(checked?"ON":"OFF"));
+            power.setTextColor(checked?Color.rgb(65,230,115):Color.LTGRAY);
+            applyEq();
+        });
         short[] curve=isLeft?leftCurve:rightCurve;
-        MountainEqView graph=new MountainEqView(curve,range[0],range[1],
+        float[] positions=isLeft?leftPositions:rightPositions;
+        MountainEqView graph=new MountainEqView(curve,positions,range[0],range[1],
             isLeft?Color.rgb(40,220,255):Color.rgb(255,75,190),
             (band,v)->{
                 curve[band.intValue()]=v.shortValue();
@@ -162,14 +185,15 @@ public class MainActivity extends Activity {
     private class MountainEqView extends View{
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
         private final short[] values;
+        private final float[] positions;
         private final int min,max,lineColor;
         private final java.util.function.BiConsumer<Integer,Integer> changed;
         private int active=-1;
-        MountainEqView(short[] values,int min,int max,int color,java.util.function.BiConsumer<Integer,Integer> changed){
-            super(MainActivity.this); this.values=values;this.min=min;this.max=max;this.lineColor=color;this.changed=changed;
+        MountainEqView(short[] values,float[] positions,int min,int max,int color,java.util.function.BiConsumer<Integer,Integer> changed){
+            super(MainActivity.this); this.values=values;this.positions=positions;this.min=min;this.max=max;this.lineColor=color;this.changed=changed;
             setLayerType(View.LAYER_TYPE_SOFTWARE,null);
         }
-        private float xFor(int i){float pad=dp(18);return pad+(getWidth()-2*pad)*(values.length<=1?0.5f:(float)i/(values.length-1));}
+        private float xFor(int i){float pad=dp(18);return pad+(getWidth()-2*pad)*positions[i];}
         private float yFor(int v){float top=dp(16),bottom=getHeight()-dp(18);return bottom-(float)(v-min)/Math.max(1,max-min)*(bottom-top);}
         protected void onDraw(Canvas c){
             super.onDraw(c);
@@ -202,15 +226,33 @@ public class MainActivity extends Activity {
         }
         public boolean onTouchEvent(MotionEvent e){
             float pad=dp(18),usable=Math.max(1,getWidth()-2*pad);
-            if(e.getAction()==MotionEvent.ACTION_DOWN||e.getAction()==MotionEvent.ACTION_MOVE){
-                int band=Math.round((e.getX()-pad)/usable*Math.max(0,values.length-1));
-                band=Math.max(0,Math.min(values.length-1,band));
-                float top=dp(16),bottom=getHeight()-dp(18);
+            float top=dp(16),bottom=getHeight()-dp(18);
+            if(e.getAction()==MotionEvent.ACTION_DOWN){
+                active=0;float best=Float.MAX_VALUE;
+                for(int i=0;i<values.length;i++){
+                    float dx=e.getX()-xFor(i),dy=e.getY()-yFor(values[i]);
+                    float d=dx*dx+dy*dy;
+                    if(d<best){best=d;active=i;}
+                }
+                invalidate();return true;
+            }
+            if(e.getAction()==MotionEvent.ACTION_MOVE && active>=0 && active<values.length){
+                float x=Math.max(pad,Math.min(getWidth()-pad,e.getX()));
+                float pos=(x-pad)/usable;
+                float gap=values.length<=1?0:Math.min(0.025f,0.8f/(values.length-1));
+                float minPos=active==0?0:positions[active-1]+gap;
+                float maxPos=active==values.length-1?1:positions[active+1]-gap;
+                positions[active]=Math.max(minPos,Math.min(maxPos,pos));
                 float ratio=1-Math.max(0,Math.min(1,(e.getY()-top)/Math.max(1,bottom-top)));
                 int v=min+Math.round(ratio*(max-min));
-                values[band]=(short)v;active=band;changed.accept(band,v);invalidate();return true;
+                values[active]=(short)v;
+                final int idx=active;
+                prefs.edit().putFloat((lineColor==Color.rgb(40,220,255)?"left_x_":"right_x_")+idx,positions[idx]).apply();
+                changed.accept(idx,v);invalidate();return true;
             }
-            if(e.getAction()==MotionEvent.ACTION_UP){performClick();active=-1;return true;}
+            if(e.getAction()==MotionEvent.ACTION_UP || e.getAction()==MotionEvent.ACTION_CANCEL){
+                performClick();active=-1;return true;
+            }
             return true;
         }
         public boolean performClick(){super.performClick();return true;}
@@ -265,6 +307,8 @@ public class MainActivity extends Activity {
     private int progressToFreq(int p,int min,int max){return (int)Math.round(min*Math.pow((double)max/min,p/1000.0));}
     private void applyEq(){
         if(eq==null||levels==null)return;
+        try{eq.setEnabled(leftEqOn||rightEqOn);}catch(Exception ignored){}
+        if(!leftEqOn&&!rightEqOn)return;
         boolean hOn=prefs.getBoolean("hpf_on",false), lOn=prefs.getBoolean("lpf_on",false);
         int hHz=prefs.getInt("hpf_hz",80), lHz=prefs.getInt("lpf_hz",18000);
         int hSlope=prefs.getInt("hpf_slope",12), lSlope=prefs.getInt("lpf_slope",12);
