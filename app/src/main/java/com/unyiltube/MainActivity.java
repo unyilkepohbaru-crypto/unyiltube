@@ -153,10 +153,10 @@ public class MainActivity extends Activity {
                     + "var meta=document.querySelector('meta[name=viewport]');"
                     + "if(!meta){meta=document.createElement('meta');meta.name='viewport';document.head.appendChild(meta);}"
                     + "meta.content='width=device-width, initial-scale=1.0, maximum-scale=1.0';"
-                    + "var css='html,body{width:100%!important;max-width:100%!important;margin:0!important;padding:0!important;overflow-x:hidden!important;}"
-                    + 'ytm-player,#player,#player-container-id,.player-container{width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;}'
-                    + '.html5-video-container{width:100%!important;max-width:none!important;aspect-ratio:16/9!important;}'
-                    + 'video{width:100%!important;max-width:100%!important;height:auto!important;aspect-ratio:16/9!important;object-fit:contain!important;}';"
+                    + "var css='html,body{width:100%!important;max-width:100%!important;margin:0!important;padding:0!important;overflow-x:hidden!important;}'+"
+                    + "'ytm-player,#player,#player-container-id,.player-container{width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;}'+"
+                    + "'.html5-video-container{width:100%!important;max-width:none!important;aspect-ratio:16/9!important;}'+"
+                    + "'video{width:100%!important;max-width:100%!important;height:auto!important;aspect-ratio:16/9!important;object-fit:contain!important;}';"
                     + "var style=document.getElementById('unyil-player-fit');"
                     + "if(!style){style=document.createElement('style');style.id='unyil-player-fit';document.head.appendChild(style);}"
                     + "style.textContent=css;"
