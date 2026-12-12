@@ -45,10 +45,10 @@ public class MainActivity extends Activity {
         prefs=getSharedPreferences("unyilaudio_settings",MODE_PRIVATE);
         LinearLayout root=new LinearLayout(this); root.setOrientation(1); root.setPadding(dp(10),dp(10),dp(10),dp(10)); root.setBackgroundColor(BG);
         LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title=label("♫  UNYIL",23,WHITE,true), audio=label("AUDIO",23,Color.rgb(35,220,120),true);
+        TextView title=label("♫  UNYILAUDIO",23,WHITE,true), audio=label("",23,Color.rgb(35,220,120),true);
         header.addView(title); header.addView(audio); header.addView(label("   ● EQUALIZER",11,Color.rgb(65,230,115),true));
         root.addView(header);
-        TextView sub=label("DIGITAL RGB MIXER",12,Color.LTGRAY,true); sub.setPadding(dp(6),dp(4),0,dp(10)); root.addView(sub);
+        TextView sub=label("PRO MUSIC EQUALIZER  •  BASS  •  3D AUDIO",12,Color.LTGRAY,true); sub.setPadding(dp(6),dp(4),0,dp(10)); root.addView(sub);
         ScrollView scroll=new ScrollView(this); panel=new LinearLayout(this); panel.setOrientation(1); panel.setPadding(dp(3),dp(5),dp(3),dp(14)); scroll.addView(panel);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1)); setContentView(root);
         buildMixer();
@@ -81,9 +81,9 @@ public class MainActivity extends Activity {
             addSingleEqGraph();
             addFilterControls();
         }catch(Exception e){panel.addView(label("Equalizer sistem tidak tersedia pada HP ini.",13,Color.YELLOW,false));}
-        addTitle("KONTROL MIXER");
+        addTitle("PENGUAT AUDIO");
         strip=null;
-        addSlider("GAIN",-12,6,3,v->{gain=v;applyOutputGain();}," dB");
+        addSlider("VOLUME BOOST",-12,6,3,v->{gain=v;applyOutputGain();}," dB");
         addSlider("SUB BASS",-12,12,0,v->applyRange(20,60,v)," dB");
         addSlider("BASS",-12,12,0,v->applyRange(60,250,v)," dB");
         addSlider("MID",-12,12,0,v->applyRange(250,4000,v)," dB");
