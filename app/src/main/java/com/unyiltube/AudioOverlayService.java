@@ -5,6 +5,7 @@ import android.content.*;
 import android.media.audiofx.Equalizer;
 import android.media.audiofx.BassBoost;
 import android.os.*;
+import android.content.SharedPreferences;
 
 public class AudioOverlayService extends Service {
     private static final String CH="unyilaudio_eq_service";
@@ -28,10 +29,11 @@ public class AudioOverlayService extends Service {
     }
 
     private void ensureAudioEffects() {
+        SharedPreferences p=getSharedPreferences("unyilaudio_settings",MODE_PRIVATE);
         Equalizer e=getEqualizer();
-        if(e!=null) try { e.setEnabled(true); } catch(Exception ignored) {}
+        if(e!=null) try { e.setEnabled(p.getBoolean("eq_on",true)); } catch(Exception ignored) {}
         BassBoost b=getBassBoost();
-        if(b!=null) try { b.setEnabled(true); } catch(Exception ignored) {}
+        if(b!=null) try { b.setEnabled(p.getBoolean("bass_boost_on",false)); } catch(Exception ignored) {}
     }
 
     @Override public void onCreate() {
