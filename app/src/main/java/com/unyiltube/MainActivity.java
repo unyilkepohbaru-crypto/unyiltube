@@ -116,7 +116,7 @@ public class MainActivity extends Activity {
         mixerColumn.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
 
         View youtube=createYouTubeSection();
-        root.addView(youtube,new LinearLayout.LayoutParams(0,-1,2.15f));
+        root.addView(youtube,new LinearLayout.LayoutParams(0,-1,2.35f));
         root.addView(createSamplePadSection(),new LinearLayout.LayoutParams(0,-1,0.68f));
         setContentView(root);
         buildMixer();
