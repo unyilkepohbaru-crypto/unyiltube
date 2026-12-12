@@ -86,7 +86,7 @@ public class MainActivity extends Activity {
         LinearLayout mixerColumn=new LinearLayout(this);
         mixerColumn.setOrientation(LinearLayout.VERTICAL);
         mixerColumn.setPadding(0,0,dp(7),0);
-        root.addView(mixerColumn,new LinearLayout.LayoutParams(0,-1,0.90f));
+        root.addView(mixerColumn,new LinearLayout.LayoutParams(0,-1,0.88f));
 
         LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=label("♫  UNYILAUDIO",20,WHITE,true), audio=label("",20,Color.rgb(35,220,120),true);
@@ -116,7 +116,7 @@ public class MainActivity extends Activity {
         mixerColumn.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
 
         View youtube=createYouTubeSection();
-        root.addView(youtube,new LinearLayout.LayoutParams(0,-1,1.40f));
+        root.addView(youtube,new LinearLayout.LayoutParams(0,-1,1.85f));
         root.addView(createSamplePadSection(),new LinearLayout.LayoutParams(0,-1,0.72f));
         setContentView(root);
         buildMixer();
@@ -313,7 +313,7 @@ public class MainActivity extends Activity {
         if(lockButton!=null)lockButton.setText(settingsLocked?"BUKA KUNCI":"KUNCI");
         if(panel!=null)setSettingsLocked(panel,settingsLocked);
     }
-    // Kunci hanya pengaturan/slider/kurva. Switch ON/OFF tetap bisa disentuh.
+    // Kunci hanya pengaturan dan slider. Switch ON/OFF tetap bisa disentuh.
     private void setSettingsLocked(View view,boolean locked){
         if(view instanceof Switch){
             view.setEnabled(true);
@@ -376,12 +376,12 @@ public class MainActivity extends Activity {
                 eqPositions[i]=prefs.getFloat("eq_x_"+i,def);
             }
             // Pulihkan level band tersimpan; jangan timpa dengan kurva awal saat aplikasi dibuka.
-            panel.addView(label("16-BAND GRAPHIC EQUALIZER",16,WHITE,true));
-            panel.addView(label("Satu grafik untuk audio kiri dan kanan (L + R)",11,Color.LTGRAY,false));
+            panel.addView(label("16-BAND SLIDER EQUALIZER",16,WHITE,true));
+            panel.addView(label("16 slider frekuensi • audio kiri + kanan (L + R)",11,Color.LTGRAY,false));
             addStudioConsole();
             addEffectSwitches();
             addPresetControls();
-            addSingleEqGraph();
+            addBandSliderControls();
             addFilterControls();
             addSpatialEffects();
         }catch(Exception e){panel.addView(label("Equalizer sistem tidak tersedia pada HP ini.",13,Color.YELLOW,false));}
@@ -576,25 +576,51 @@ public class MainActivity extends Activity {
         row.addView(sw); parent.addView(row);
     }
 
-    private void addSingleEqGraph(){
+    // Equalizer 16-band berbentuk slider vertikal, tanpa grafik kurva.
+    private void addBandSliderControls(){
         LinearLayout card=new LinearLayout(this);
-        card.setOrientation(1); card.setPadding(dp(10),dp(9),dp(10),dp(9));
+        card.setOrientation(1);
+        card.setPadding(dp(8),dp(8),dp(8),dp(8));
         card.setBackground(round(CARD,16));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
-        lp.setMargins(0,dp(7),0,dp(7)); panel.addView(card,lp);
-        card.addView(label("♫  UNIFIED EQ  •  10 TITIK",14,Color.rgb(40,220,255),true));
-        card.addView(label("Geser 10 titik untuk mengatur kurva suara L + R bersama",10,Color.LTGRAY,false));
-        card.addView(label("Zoom grafik dengan dua jari • geser titik dengan satu jari",10,Color.LTGRAY,false));
-        MountainEqView graph=new MountainEqView(eqCurve,eqPositions,range[0],range[1],
-            Color.rgb(40,220,255),(point,v)->{
-                eqCurve[point]=v.shortValue();
-                prefs.edit().putInt("eq_point_"+point,v).apply();
+        lp.setMargins(0,dp(7),0,dp(7));
+        panel.addView(card,lp);
+        card.addView(label("♫  16-BAND GRAPHIC EQ",13,Color.rgb(40,220,255),true));
+        card.addView(label("Geser tiap frekuensi naik/turun • tersimpan otomatis",9,Color.LTGRAY,false));
+        HorizontalScrollView horizontal=new HorizontalScrollView(this);
+        horizontal.setHorizontalScrollBarEnabled(true);
+        LinearLayout bandsRow=new LinearLayout(this);
+        bandsRow.setOrientation(LinearLayout.HORIZONTAL);
+        bandsRow.setGravity(Gravity.CENTER_VERTICAL);
+        String[] names={"20","31","63","125","250","500","1k","2k","3k","4k","6k","8k","10k","12.5k","16k","20k"};
+        for(int i=0;i<EQ_POINTS;i++){
+            final int point=i;
+            LinearLayout slot=new LinearLayout(this);
+            slot.setOrientation(LinearLayout.VERTICAL);
+            slot.setGravity(Gravity.CENTER);
+            slot.setPadding(dp(2),dp(4),dp(2),dp(4));
+            TextView value=label(Math.round(eqCurve[i]/100f)+" dB",9,Color.rgb(40,220,255),true);
+            value.setGravity(Gravity.CENTER);
+            slot.addView(value,new LinearLayout.LayoutParams(dp(48),dp(22)));
+            VerticalFader slider=new VerticalFader(range[0],range[1],eqCurve[i],rgb[i%rgb.length]);
+            slider.setOnValueChanged(v->{
+                eqCurve[point]=(short)v;
+                value.setText(Math.round(v/100f)+" dB");
+                prefs.edit().putInt("eq_point_"+point,v).commit();
                 updateLevelsFromCurve();
                 applyEq();
+                saveAllSettings();
             });
-        graphViews.add(graph);
-        card.addView(graph,new LinearLayout.LayoutParams(-1,dp(248)));
+            slot.addView(slider,new LinearLayout.LayoutParams(dp(38),dp(150)));
+            TextView frequency=label(names[i],9,WHITE,true);
+            frequency.setGravity(Gravity.CENTER);
+            slot.addView(frequency,new LinearLayout.LayoutParams(dp(48),dp(22)));
+            bandsRow.addView(slot,new LinearLayout.LayoutParams(dp(52),-2));
+        }
+        horizontal.addView(bandsRow);
+        card.addView(horizontal,new LinearLayout.LayoutParams(-1,dp(205)));
     }
+
     private void updateLevelsFromCurve(){
         if(eq==null||bands<=0||eqCurve==null)return;
         for(short band=0;band<bands;band++){
