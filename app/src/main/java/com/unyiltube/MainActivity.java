@@ -29,6 +29,7 @@ public class MainActivity extends Activity {
     private BassBoost bassBoost;
     private LinearLayout panel, strip;
     private short[] range, levels;
+    private short[] leftCurve, rightCurve;
     private short bands;
     private final java.util.ArrayList<VerticalFader> leftFaders=new java.util.ArrayList<>();
     private final java.util.ArrayList<VerticalFader> rightFaders=new java.util.ArrayList<>();
@@ -70,6 +71,7 @@ public class MainActivity extends Activity {
         try{
             eq=new Equalizer(0,0); eq.setEnabled(true); range=eq.getBandLevelRange(); bands=eq.getNumberOfBands(); levels=new short[bands];
             for(short i=0;i<bands;i++){levels[i]=(short)prefs.getInt("band_"+i,eq.getBandLevel(i)); eq.setBandLevel(i,levels[i]);}
+            leftCurve=levels.clone(); rightCurve=levels.clone();
             panel.addView(label("DUAL EQUALIZER  •  L / R",16,WHITE,true));
             panel.addView(label("Kiri (L) dan kanan (R) • fader tidak saling mengikuti",11,Color.LTGRAY,false));
             addEqFaders("CHANNEL L",leftFaders);
@@ -92,51 +94,73 @@ public class MainActivity extends Activity {
     }
     private void addEqFaders(String channel,java.util.ArrayList<VerticalFader> linked){
         LinearLayout card=new LinearLayout(this);
-        card.setOrientation(1);
-        card.setPadding(dp(9),dp(9),dp(9),dp(7));
+        card.setOrientation(1); card.setPadding(dp(10),dp(9),dp(10),dp(9));
         card.setBackground(round(CARD,16));
-        LinearLayout.LayoutParams cardLp=new LinearLayout.LayoutParams(-1,-2);
-        cardLp.setMargins(0,dp(7),0,dp(7));
-        panel.addView(card,cardLp);
-
-        LinearLayout head=new LinearLayout(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView name=label("●  "+channel,14,channel.endsWith("L")?Color.rgb(40,220,255):Color.rgb(255,75,190),true);
-        head.addView(name,new LinearLayout.LayoutParams(0,dp(30),1));
-        TextView count=label(bands+" BAND  •  RGB",10,Color.LTGRAY,true);
-        head.addView(count);
-        card.addView(head);
-        TextView hint=label("Geser tiap fader secara terpisah",10,Color.LTGRAY,false);
-        card.addView(hint);
-
-        HorizontalScrollView hs=new HorizontalScrollView(this);
-        hs.setHorizontalScrollBarEnabled(true);
-        LinearLayout row=new LinearLayout(this);
-        row.setGravity(Gravity.BOTTOM);
-        row.setPadding(dp(4),dp(10),dp(4),dp(10));
-        for(short i=0;i<bands;i++){
-            final short band=i;
-            int hz=eq.getCenterFreq(i)/1000;
-            int color=rgb[i%rgb.length];
-            LinearLayout cell=new LinearLayout(this);
-            cell.setOrientation(1);
-            cell.setGravity(Gravity.CENTER);
-            TextView val=label((levels[i]/100)+" dB",10,color,true);
-            VerticalFader f=new VerticalFader(range[0],range[1],levels[i],color);
-            linked.add(f);
-            f.setOnValueChanged(v->{
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+        lp.setMargins(0,dp(7),0,dp(7)); panel.addView(card,lp);
+        boolean isLeft=channel.endsWith("L");
+        TextView heading=label((isLeft?"◀  ":"▶  ")+channel+"  •  GRAPHIC EQ",14,
+            isLeft?Color.rgb(40,220,255):Color.rgb(255,75,190),true);
+        card.addView(heading);
+        card.addView(label("Geser titik frekuensi untuk membentuk kurva gunung",10,Color.LTGRAY,false));
+        short[] curve=isLeft?leftCurve:rightCurve;
+        MountainEqView graph=new MountainEqView(curve,range[0],range[1],
+            isLeft?Color.rgb(40,220,255):Color.rgb(255,75,190),
+            (band,v)->{
+                curve[band]=(short)v;
                 levels[band]=(short)v;
                 applyEq();
                 prefs.edit().putInt("band_"+band,v).apply();
-                val.setText((v/100)+" dB");
             });
-            cell.addView(val);
-            cell.addView(f,new LinearLayout.LayoutParams(dp(25),dp(150)));
-            cell.addView(label(hz>=1000?String.format(Locale.US,"%.1fk",hz/1000f):String.valueOf(hz),9,Color.LTGRAY,false));
-            row.addView(cell,new LinearLayout.LayoutParams(dp(42),-2));
+        card.addView(graph,new LinearLayout.LayoutParams(-1,dp(210)));
+        TextView rangeLabel=label("20 Hz                                      FREKUENSI                                      20 kHz",9,Color.LTGRAY,false);
+        rangeLabel.setGravity(Gravity.CENTER); card.addView(rangeLabel);
+    }
+
+    private class MountainEqView extends View{
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final short[] values;
+        private final int min,max,lineColor;
+        private final java.util.function.BiConsumer<Integer,Integer> changed;
+        private int active=-1;
+        MountainEqView(short[] values,int min,int max,int color,java.util.function.BiConsumer<Integer,Integer> changed){
+            super(MainActivity.this); this.values=values;this.min=min;this.max=max;this.lineColor=color;this.changed=changed;
+            setLayerType(View.LAYER_TYPE_SOFTWARE,null);
         }
-        hs.addView(row);
-        card.addView(hs);
+        private float xFor(int i){float pad=dp(18);return pad+(getWidth()-2*pad)*(values.length<=1?0.5f:(float)i/(values.length-1));}
+        private float yFor(int v){float top=dp(16),bottom=getHeight()-dp(18);return bottom-(float)(v-min)/Math.max(1,max-min)*(bottom-top);}
+        protected void onDraw(Canvas c){
+            super.onDraw(c);
+            float left=dp(18),right=getWidth()-dp(18),top=dp(16),bottom=getHeight()-dp(18);
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(1));paint.setColor(Color.rgb(43,61,83));
+            for(int n=0;n<5;n++){float y=top+(bottom-top)*n/4f;c.drawLine(left,y,right,y,paint);}
+            if(values.length==0)return;
+            android.graphics.Path curve=new android.graphics.Path();
+            curve.moveTo(xFor(0),yFor(values[0]));
+            for(int i=1;i<values.length;i++)curve.lineTo(xFor(i),yFor(values[i]));
+            android.graphics.Path fill=new android.graphics.Path(curve);
+            fill.lineTo(xFor(values.length-1),bottom);fill.lineTo(xFor(0),bottom);fill.close();
+            paint.setStyle(Paint.Style.FILL);paint.setColor(lineColor);paint.setAlpha(38);c.drawPath(fill,paint);
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(3));paint.setStrokeJoin(Paint.Join.ROUND);paint.setStrokeCap(Paint.Cap.ROUND);paint.setColor(lineColor);paint.setAlpha(255);c.drawPath(curve,paint);
+            for(int i=0;i<values.length;i++){
+                paint.setStyle(Paint.Style.FILL);paint.setColor(lineColor);c.drawCircle(xFor(i),yFor(values[i]),dp(5),paint);
+                paint.setColor(Color.WHITE);c.drawCircle(xFor(i),yFor(values[i]),dp(2),paint);
+            }
+        }
+        public boolean onTouchEvent(MotionEvent e){
+            float pad=dp(18),usable=Math.max(1,getWidth()-2*pad);
+            if(e.getAction()==MotionEvent.ACTION_DOWN||e.getAction()==MotionEvent.ACTION_MOVE){
+                int band=Math.round((e.getX()-pad)/usable*Math.max(0,values.length-1));
+                band=Math.max(0,Math.min(values.length-1,band));
+                float top=dp(16),bottom=getHeight()-dp(18);
+                float ratio=1-Math.max(0,Math.min(1,(e.getY()-top)/Math.max(1,bottom-top)));
+                int v=min+Math.round(ratio*(max-min));
+                values[band]=(short)v;active=band;changed.accept(band,v);invalidate();return true;
+            }
+            if(e.getAction()==MotionEvent.ACTION_UP){performClick();active=-1;return true;}
+            return true;
+        }
+        public boolean performClick(){super.performClick();return true;}
     }
 
     // HPF/LPF di sini adalah pendekatan memakai band-band EQ bawaan perangkat,
