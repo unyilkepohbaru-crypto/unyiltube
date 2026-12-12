@@ -15,6 +15,7 @@ import android.media.audiofx.Equalizer;
 import android.media.audiofx.BassBoost;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.content.SharedPreferences;
 
 import org.mozilla.geckoview.GeckoRuntime;
 import org.mozilla.geckoview.GeckoSession;
@@ -32,6 +33,7 @@ public class MainActivity extends Activity {
     private static GeckoRuntime runtime;
     private EditText address;
     private AudioManager audioManager;
+    private SharedPreferences audioPrefs;
     private Equalizer equalizer;
     private BassBoost bassBoost;
     private LinearLayout audioPanel;
@@ -46,6 +48,7 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         audioManager = (AudioManager)getSystemService(AUDIO_SERVICE);
+        audioPrefs = getSharedPreferences("unyiltube_audio_settings", MODE_PRIVATE);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -128,7 +131,10 @@ public class MainActivity extends Activity {
             bandRange = equalizer.getBandLevelRange();
             bands = equalizer.getNumberOfBands();
             bandLevels = new short[bands];
-            for (short i = 0; i < bands; i++) bandLevels[i] = equalizer.getBandLevel(i);
+            for (short i = 0; i < bands; i++) {
+                bandLevels[i] = (short) audioPrefs.getInt("eq_band_" + i, equalizer.getBandLevel(i));
+                setBand(i, bandLevels[i]);
+            }
             bandInfo = label("Equalizer HP: " + bands + " band tersedia", 12, Color.LTGRAY, false);
             audioPanel.addView(bandInfo);
             addVerticalBands();
@@ -192,6 +198,7 @@ public class MainActivity extends Activity {
                 setBand(band, value);
                 val.setText(String.valueOf(value / 100) + "dB");
                 bandLevels[band] = (short)value;
+                audioPrefs.edit().putInt("eq_band_" + band, value).apply();
             });
             cell.addView(val);
             cell.addView(fader, new LinearLayout.LayoutParams(dp(25), dp(132)));
@@ -242,15 +249,23 @@ public class MainActivity extends Activity {
         seek.setProgress(Math.max(0, Math.min(max - min, initial - min)));
         seek.setProgressTintList(android.content.res.ColorStateList.valueOf(GREEN));
         card.addView(seek);
+        String key = "slider_" + name.toLowerCase(Locale.US).replaceAll("[^a-z0-9]+", "_");
+        int restored = Math.max(min, Math.min(max, audioPrefs.getInt(key, initial)));
+        seek.setProgress(restored - min);
+        title.setText(name + "   " + restored + suffix);
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
                 int value = p + min;
                 title.setText(name + "   " + value + suffix);
-                if (fromUser) change.changed(value);
+                if (fromUser) {
+                    change.changed(value);
+                    audioPrefs.edit().putInt(key, value).apply();
+                }
             }
             public void onStartTrackingTouch(SeekBar s) {}
             public void onStopTrackingTouch(SeekBar s) {}
         });
+        change.changed(restored);
     }
 
     private void addSectionTitle(String text) {
