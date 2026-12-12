@@ -15,6 +15,7 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.view.inputmethod.EditorInfo;
 import android.media.AudioManager;
+import android.media.MediaPlayer;
 import android.media.audiofx.Equalizer;
 import android.media.audiofx.BassBoost;
 import android.media.audiofx.LoudnessEnhancer;
@@ -43,6 +44,10 @@ public class MainActivity extends Activity {
     private boolean settingsLocked=false;
     private Button saveButton, lockButton;
     private WebView youtubeWebView;
+    private MediaPlayer samplePlayer;
+    private int selectedSampleSlot=0;
+    private static final int SAMPLE_PICK_REQUEST=811;
+    private final String[] sampleNames={"SAMPLE 1","SAMPLE 2","SAMPLE 3","SAMPLE 4","SAMPLE 5","SAMPLE 6"};
     private final java.util.ArrayList<MountainEqView> graphViews=new java.util.ArrayList<>();
     private LinearLayout panel, strip;
     private short[] range, levels;
@@ -59,7 +64,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         audioManager=(AudioManager)getSystemService(AUDIO_SERVICE);
         prefs=getSharedPreferences("unyilaudio_settings",MODE_PRIVATE);
-        // Layout studio landscape: mixer di kiri, YouTube di kanan.
+        // Layout landscape tiga kolom: EQ kiri, YouTube tengah, Sample Pad kanan.
         LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.HORIZONTAL);
         root.setPadding(dp(8),dp(7),dp(8),dp(7));
@@ -68,7 +73,7 @@ public class MainActivity extends Activity {
         LinearLayout mixerColumn=new LinearLayout(this);
         mixerColumn.setOrientation(LinearLayout.VERTICAL);
         mixerColumn.setPadding(0,0,dp(7),0);
-        root.addView(mixerColumn,new LinearLayout.LayoutParams(0,-1,1.25f));
+        root.addView(mixerColumn,new LinearLayout.LayoutParams(0,-1,1.15f));
 
         LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=label("♫  UNYILAUDIO",20,WHITE,true), audio=label("",20,Color.rgb(35,220,120),true);
@@ -98,7 +103,8 @@ public class MainActivity extends Activity {
         mixerColumn.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
 
         View youtube=createYouTubeSection();
-        root.addView(youtube,new LinearLayout.LayoutParams(0,-1,1f));
+        root.addView(youtube,new LinearLayout.LayoutParams(0,-1,1.15f));
+        root.addView(createSamplePadSection(),new LinearLayout.LayoutParams(0,-1,0.72f));
         setContentView(root);
         buildMixer();
         applySettingsLock();
@@ -131,6 +137,73 @@ public class MainActivity extends Activity {
         card.addView(youtubeWebView,new LinearLayout.LayoutParams(-1,0,1f));
         youtubeWebView.loadUrl("https://m.youtube.com/");
         return card;
+    }
+
+    // Sample Pad: pilih audio dari HP, lalu putar langsung dari kolom kanan.
+    private View createSamplePadSection(){
+        LinearLayout card=new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(8),dp(8),dp(8),dp(8));
+        card.setBackground(round(Color.rgb(16,25,40),15));
+        TextView heading=label("♫  SAMPLE PAD",15,Color.rgb(65,230,160),true);
+        card.addView(heading,new LinearLayout.LayoutParams(-1,dp(32)));
+        card.addView(label("Pilih suara dari HP, lalu tekan PUTAR",10,Color.LTGRAY,false));
+        for(int i=0;i<sampleNames.length;i++){
+            final int slot=i;
+            LinearLayout row=new LinearLayout(this);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setPadding(dp(5),dp(5),dp(5),dp(5));
+            row.setBackground(round(Color.rgb(25,37,54),10));
+            LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,dp(78));
+            rp.setMargins(0,dp(5),0,0);
+            card.addView(row,rp);
+            String saved=prefs.getString("sample_uri_"+slot,"");
+            TextView name=label(saved.isEmpty()?sampleNames[slot]:"AUDIO "+(slot+1)+" ✓",11,WHITE,true);
+            name.setGravity(Gravity.CENTER_VERTICAL);
+            row.addView(name,new LinearLayout.LayoutParams(-1,dp(24)));
+            LinearLayout buttons=new LinearLayout(this);
+            Button choose=new Button(this); choose.setText("PILIH"); choose.setTextSize(9); choose.setAllCaps(false);
+            Button play=new Button(this); play.setText("▶ PUTAR"); play.setTextSize(9); play.setAllCaps(false);
+            buttons.addView(choose,new LinearLayout.LayoutParams(0,dp(38),1));
+            buttons.addView(play,new LinearLayout.LayoutParams(0,dp(38),1));
+            row.addView(buttons);
+            choose.setOnClickListener(v->{
+                selectedSampleSlot=slot;
+                Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                pick.addCategory(Intent.CATEGORY_OPENABLE);
+                pick.setType("audio/*");
+                pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                startActivityForResult(pick,SAMPLE_PICK_REQUEST);
+            });
+            play.setOnClickListener(v->playSample(slot));
+        }
+        Button stop=new Button(this); stop.setText("■ STOP SAMPLE"); stop.setAllCaps(false);
+        stop.setOnClickListener(v->stopSample());
+        LinearLayout.LayoutParams stopLp=new LinearLayout.LayoutParams(-1,dp(44)); stopLp.setMargins(0,dp(7),0,0);
+        card.addView(stop,stopLp);
+        return card;
+    }
+
+    private void playSample(int slot){
+        String uriText=prefs.getString("sample_uri_"+slot,"");
+        if(uriText.isEmpty()){
+            Toast.makeText(this,"Pilih file audio untuk SAMPLE "+(slot+1)+" dulu",Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try{
+            stopSample();
+            samplePlayer=new MediaPlayer();
+            samplePlayer.setAudioStreamType(AudioManager.STREAM_MUSIC);
+            samplePlayer.setDataSource(this,Uri.parse(uriText));
+            samplePlayer.setOnPreparedListener(mp->mp.start());
+            samplePlayer.setOnCompletionListener(mp->stopSample());
+            samplePlayer.setOnErrorListener((mp,what,extra)->{stopSample();Toast.makeText(this,"Audio tidak dapat diputar",Toast.LENGTH_SHORT).show();return true;});
+            samplePlayer.prepareAsync();
+        }catch(Exception e){stopSample();Toast.makeText(this,"Gagal membuka audio",Toast.LENGTH_SHORT).show();}
+    }
+
+    private void stopSample(){
+        if(samplePlayer!=null){try{if(samplePlayer.isPlaying())samplePlayer.stop();}catch(Exception ignored){}try{samplePlayer.release();}catch(Exception ignored){}samplePlayer=null;}
     }
 
     @Override public void onBackPressed(){
@@ -200,6 +273,14 @@ public class MainActivity extends Activity {
             overlayPrompted=false;
             if(Build.VERSION.SDK_INT<23 || Settings.canDrawOverlays(this)) startOverlayService();
             else Toast.makeText(this,"Izin tampil di atas aplikasi lain harus diaktifkan agar panel UNYIL AUDIO muncul.",Toast.LENGTH_LONG).show();
+        }
+        else if(requestCode==SAMPLE_PICK_REQUEST && resultCode==RESULT_OK && data!=null && data.getData()!=null){
+            Uri uri=data.getData();
+            try{
+                getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                prefs.edit().putString("sample_uri_"+selectedSampleSlot,uri.toString()).commit();
+                Toast.makeText(this,"Audio tersimpan di SAMPLE "+(selectedSampleSlot+1),Toast.LENGTH_SHORT).show();
+            }catch(Exception e){Toast.makeText(this,"Tidak bisa menyimpan akses audio",Toast.LENGTH_SHORT).show();}
         }
     }
     @Override protected void onResume(){super.onResume();startOverlayService();if(Build.VERSION.SDK_INT<23||checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)AudioOverlayService.startVisualizer();}
@@ -786,5 +867,5 @@ public class MainActivity extends Activity {
         }
         public boolean performClick(){super.performClick();return true;}
     }
-    @Override protected void onDestroy(){super.onDestroy();}
+    @Override protected void onDestroy(){stopSample();if(youtubeWebView!=null)youtubeWebView.destroy();super.onDestroy();}
 }
