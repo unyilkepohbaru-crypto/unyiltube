@@ -113,7 +113,7 @@ public class MainActivity extends Activity {
         youtubeWebView.setWebChromeClient(new WebChromeClient());
         youtubeWebView.setWebViewClient(new WebViewClient());
         youtubeWebView.setBackgroundColor(Color.BLACK);
-        card.addView(youtubeWebView,new LinearLayout.LayoutParams(-1,dp(417)));
+        card.addView(youtubeWebView,new LinearLayout.LayoutParams(-1,dp(530)));
         youtubeWebView.loadUrl("https://m.youtube.com/");
         return card;
     }
@@ -217,21 +217,8 @@ public class MainActivity extends Activity {
             addFilterControls();
             addSpatialEffects();
         }catch(Exception e){panel.addView(label("Equalizer sistem tidak tersedia pada HP ini.",13,Color.YELLOW,false));}
-        addTitle("PENGUAT AUDIO");
-        strip=null;
-        gain=prefs.getInt("control_volume_boost",3);
-        addSlider("VOLUME BOOST",-12,6,gain,v->{gain=v;applyOutputGain();}," dB");
-        addSlider("SUB BASS",-12,12,0,v->applyRange(20,60,v)," dB");
-        addSlider("BASS",-12,12,0,v->applyRange(60,250,v)," dB");
-        addSlider("MID",-12,12,0,v->applyRange(250,4000,v)," dB");
-        addSlider("TREBLE",-12,12,0,v->applyRange(4000,20000,v)," dB");
-        try{bassBoost=AudioOverlayService.getBassBoost();bassBoost.setEnabled(bassBoostOn);addSlider("BASS BOOST",0,1000,prefs.getInt("control_bass_boost",0),v->{try{bassBoost.setStrength((short)v);bassBoost.setEnabled(bassBoostOn);}catch(Exception ignored){}},"%");}
-        catch(Exception e){panel.addView(label("Bass Boost tidak didukung perangkat.",11,Color.LTGRAY,false));}
-        int max=audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC), cur=audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
-        addSlider("VOLUME",0,max,cur,v->audioManager.setStreamVolume(AudioManager.STREAM_MUSIC,v,0)," / "+max);
-        TextView note=label("Catatan: jumlah band dan efek audio mengikuti kemampuan HP. Pengaruh equalizer ke aplikasi lain bergantung dukungan sistem Android.",11,Color.LTGRAY,false);
-        note.setPadding(dp(10),dp(12),dp(10),dp(12)); note.setBackground(round(Color.rgb(8,55,43),14)); panel.addView(note);
     }
+
     private short levelForFrequency(int frequency){
         if(bands<=0)return 0;
         short nearest=0; int distance=Integer.MAX_VALUE;
