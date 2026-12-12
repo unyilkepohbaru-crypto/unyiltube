@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
         LinearLayout mixerColumn=new LinearLayout(this);
         mixerColumn.setOrientation(LinearLayout.VERTICAL);
         mixerColumn.setPadding(0,0,dp(7),0);
-        root.addView(mixerColumn,new LinearLayout.LayoutParams(0,-1,1.15f));
+        root.addView(mixerColumn,new LinearLayout.LayoutParams(0,-1,0.90f));
 
         LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=label("♫  UNYILAUDIO",20,WHITE,true), audio=label("",20,Color.rgb(35,220,120),true);
@@ -103,7 +103,7 @@ public class MainActivity extends Activity {
         mixerColumn.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
 
         View youtube=createYouTubeSection();
-        root.addView(youtube,new LinearLayout.LayoutParams(0,-1,1.15f));
+        root.addView(youtube,new LinearLayout.LayoutParams(0,-1,1.40f));
         root.addView(createSamplePadSection(),new LinearLayout.LayoutParams(0,-1,0.72f));
         setContentView(root);
         buildMixer();
