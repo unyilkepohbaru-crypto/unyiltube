@@ -227,7 +227,7 @@ public class MainActivity extends Activity {
             }
         }
         public boolean onTouchEvent(MotionEvent e){
-            float pad=dp(39),usable=Math.max(1,getWidth()-dp(47));
+            float left=dp(39),right=getWidth()-dp(8),usable=Math.max(1,right-left);
             float top=dp(18),bottom=getHeight()-dp(38);
             if(e.getAction()==MotionEvent.ACTION_DOWN){
                 getParent().requestDisallowInterceptTouchEvent(true);
@@ -240,8 +240,8 @@ public class MainActivity extends Activity {
                 invalidate();return true;
             }
             if(e.getAction()==MotionEvent.ACTION_MOVE && active>=0 && active<values.length){
-                float x=Math.max(pad,Math.min(getWidth()-pad,e.getX()));
-                float pos=(x-pad)/usable;
+                float x=Math.max(left,Math.min(right,e.getX()));
+                float pos=(x-left)/usable;
                 float gap=values.length<=1?0:Math.min(0.025f,0.8f/(values.length-1));
                 float minPos=active==0?0:positions[active-1]+gap;
                 float maxPos=active==values.length-1?1:positions[active+1]-gap;
