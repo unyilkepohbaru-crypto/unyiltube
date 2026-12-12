@@ -38,8 +38,6 @@ public class MainActivity extends Activity {
     private short[] eqCurve;
     private float[] eqPositions;
     private short bands;
-    private final java.util.ArrayList<VerticalFader> leftFaders=new java.util.ArrayList<>();
-    private final java.util.ArrayList<VerticalFader> rightFaders=new java.util.ArrayList<>();
     private int gain=0;
     private final int[] rgb={Color.rgb(255,55,95),Color.rgb(255,145,35),Color.rgb(255,220,45),Color.rgb(65,230,115),Color.rgb(35,205,255),Color.rgb(65,115,255),Color.rgb(180,75,255),Color.rgb(255,65,190)};
 
@@ -181,32 +179,6 @@ public class MainActivity extends Activity {
             }
             levels[band]=(short)Math.max(range[0],Math.min(range[1],Math.round(value)));
         }
-    }
-
-    private void addEqFaders(String channel,java.util.ArrayList<VerticalFader> linked){
-        LinearLayout card=new LinearLayout(this);
-        card.setOrientation(1); card.setPadding(dp(10),dp(9),dp(10),dp(9));
-        card.setBackground(round(CARD,16));
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
-        lp.setMargins(0,dp(7),0,dp(7)); panel.addView(card,lp);
-        boolean isLeft=channel.endsWith("L");
-        TextView heading=label((isLeft?"◀  ":"▶  ")+channel+"  •  GRAPHIC EQ",14,
-            isLeft?Color.rgb(40,220,255):Color.rgb(255,75,190),true);
-        card.addView(heading);
-        card.addView(label("Geser titik kiri/kanan untuk posisi • atas/bawah untuk gain",10,Color.LTGRAY,false));
-        card.addView(label("EQ SELALU ON",11,Color.rgb(65,230,115),true));
-        short[] curve=isLeft?leftCurve:rightCurve;
-        float[] positions=isLeft?leftPositions:rightPositions;
-        MountainEqView graph=new MountainEqView(curve,positions,range[0],range[1],
-            isLeft?Color.rgb(40,220,255):Color.rgb(255,75,190),
-            (band,v)->{
-                curve[band.intValue()]=v.shortValue();
-                levels[band.intValue()]=v.shortValue();
-                applyEq();
-                prefs.edit().putInt("band_"+band,v).apply();
-            });
-        graphViews.add(graph);
-        card.addView(graph,new LinearLayout.LayoutParams(-1,dp(248)));
     }
 
     private class MountainEqView extends View{
