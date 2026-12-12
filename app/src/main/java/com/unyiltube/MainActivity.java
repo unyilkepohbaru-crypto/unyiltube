@@ -18,7 +18,6 @@ import android.media.AudioManager;
 import android.media.audiofx.Equalizer;
 import android.media.audiofx.BassBoost;
 import android.media.audiofx.LoudnessEnhancer;
-import android.media.audiofx.Virtualizer;
 import android.media.audiofx.PresetReverb;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -38,9 +37,8 @@ public class MainActivity extends Activity {
     private Equalizer eq;
     private BassBoost bassBoost;
     private LoudnessEnhancer loudnessEnhancer;
-    private Virtualizer virtualizer;
     private PresetReverb reverb;
-    private boolean virtualizerOn=false, reverbOn=false;
+    private boolean reverbOn=false;
     private boolean overlayPrompted=false;
     private boolean settingsLocked=false;
     private Button saveButton, lockButton;
@@ -84,7 +82,7 @@ public class MainActivity extends Activity {
             Toast.makeText(this,settingsLocked?"Pengaturan terkunci, tombol ON/OFF tetap aktif":"Pengaturan dibuka",Toast.LENGTH_SHORT).show();
         });
         settingsLocked=prefs.getBoolean("settings_locked",false);
-        TextView sub=label("PRO MUSIC EQUALIZER  •  BASS  •  3D AUDIO",12,Color.LTGRAY,true); sub.setPadding(dp(6),dp(4),0,dp(10)); root.addView(sub);
+        TextView sub=label("PRO MUSIC EQUALIZER  •  BASS",12,Color.LTGRAY,true); sub.setPadding(dp(6),dp(4),0,dp(10)); root.addView(sub);
         ScrollView scroll=new ScrollView(this); panel=new LinearLayout(this); panel.setOrientation(1); panel.setPadding(dp(3),dp(5),dp(3),dp(14)); scroll.addView(panel);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1)); setContentView(root);
         buildMixer();
@@ -133,7 +131,6 @@ public class MainActivity extends Activity {
              .putBoolean("eq_on",eqOn)
              .putBoolean("power_boost_on",powerBoostOn)
              .putBoolean("bass_boost_on",bassBoostOn)
-             .putBoolean("virtualizer_on",virtualizerOn)
              .putBoolean("reverb_on",reverbOn)
              .putInt("control_volume_boost",gain)
              .putInt("control_volume",audioManager.getStreamVolume(AudioManager.STREAM_MUSIC))
@@ -305,7 +302,7 @@ public class MainActivity extends Activity {
             slot.addView(fader,new LinearLayout.LayoutParams(dp(35),dp(218)));
             LinearLayout.LayoutParams sl=new LinearLayout.LayoutParams(0,-1,1);faders.addView(slot,sl);
         }
-        TextView hint=label("PRESET  •  EQ  •  HPF / LPF  •  3D AUDIO",9,Color.rgb(145,165,185),true);
+        TextView hint=label("PRESET  •  EQ  •  HPF / LPF",9,Color.rgb(145,165,185),true);
         hint.setGravity(Gravity.CENTER);hint.setPadding(0,dp(7),0,0);shell.addView(hint);
     }
 
@@ -387,10 +384,7 @@ public class MainActivity extends Activity {
     private void addSpatialEffects(){
         LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(10),dp(8),dp(10),dp(10));card.setBackground(round(CARD,15));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(7),0,dp(7));panel.addView(card,lp);
-        card.addView(label("EFEK AUDIO SPASIAL",14,WHITE,true));
-        virtualizer=AudioOverlayService.getVirtualizer();virtualizerOn=prefs.getBoolean("virtualizer_on",false);
-        addEffectToggle(card,"VIRTUALIZER 3D","virtualizer_on",virtualizerOn,on->{virtualizerOn=on;try{if(virtualizer!=null)virtualizer.setEnabled(on);}catch(Exception ignored){}});
-        addSlider("3D STRENGTH",0,1000,prefs.getInt("virtualizer_strength",500),v->{try{if(virtualizer!=null){virtualizer.setStrength((short)v);virtualizer.setEnabled(virtualizerOn);}}catch(Exception ignored){}prefs.edit().putInt("virtualizer_strength",v).apply();},"%");
+        card.addView(label("EFEK REVERB",14,WHITE,true));
         reverb=AudioOverlayService.getReverb();reverbOn=prefs.getBoolean("reverb_on",false);
         addEffectToggle(card,"REVERB","reverb_on",reverbOn,on->{reverbOn=on;try{if(reverb!=null)reverb.setEnabled(on);}catch(Exception ignored){}});
         Spinner rv=new Spinner(this);String[] names={"No Reverb","Small Room","Medium Room","Large Room","Medium Hall","Large Hall","Plate"};
