@@ -251,7 +251,7 @@ public class MainActivity extends Activity {
         spectrumLp.setMargins(0,dp(5),0,dp(5));shell.addView(spectrum,spectrumLp);
 
         LinearLayout faders=new LinearLayout(this);faders.setGravity(Gravity.CENTER);faders.setPadding(dp(3),dp(8),dp(3),dp(2));
-        faders.setBackground(round(Color.rgb(20,26,36),10));shell.addView(faders,new LinearLayout.LayoutParams(-1,dp(142)));
+        faders.setBackground(round(Color.rgb(20,26,36),10));shell.addView(faders,new LinearLayout.LayoutParams(-1,dp(268)));
         String[] labels={"SUB","LOW","MID","HIGH","AIR"};
         for(int i=0;i<5;i++){
             final int bandIndex=Math.min(bands-1,Math.max(0,(int)Math.round(i*(bands-1)/4.0)));
@@ -259,7 +259,7 @@ public class MainActivity extends Activity {
             TextView cap=label(labels[i],9,Color.LTGRAY,true);cap.setGravity(Gravity.CENTER);slot.addView(cap);
             VerticalFader fader=new VerticalFader(range[0],range[1],levels[bandIndex],Color.rgb(0,190,255));
             fader.setOnValueChanged(v->{levels[bandIndex]=(short)v;applyEq();prefs.edit().putInt("band_"+bandIndex,v).commit();});
-            slot.addView(fader,new LinearLayout.LayoutParams(dp(35),dp(92)));
+            slot.addView(fader,new LinearLayout.LayoutParams(dp(35),dp(218)));
             LinearLayout.LayoutParams sl=new LinearLayout.LayoutParams(0,-1,1);faders.addView(slot,sl);
         }
         TextView hint=label("PRESET  •  EQ  •  HPF / LPF  •  3D AUDIO",9,Color.rgb(145,165,185),true);
