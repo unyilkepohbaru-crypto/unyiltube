@@ -377,58 +377,110 @@ public class MainActivity extends Activity {
 
         LinearLayout card=new LinearLayout(this);
         card.setOrientation(1);
-        card.setPadding(dp(13),dp(10),dp(13),dp(10));
-        card.setBackground(round(CARD,15));
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.setPadding(dp(13),dp(11),dp(13),dp(12));
+        card.setBackground(round(CARD,17));
         LinearLayout.LayoutParams cardLp=new LinearLayout.LayoutParams(-1,-2);
-        cardLp.setMargins(0,dp(5),0,dp(5));
+        cardLp.setMargins(0,dp(6),0,dp(6));
         panel.addView(card,cardLp);
 
-        LinearLayout header=new LinearLayout(this);
-        header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=label(name,13,WHITE,true);
-        header.addView(title,new LinearLayout.LayoutParams(0,dp(28),1));
-        TextView val=label(value+suffix,14,color,true);
-        val.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
-        header.addView(val);
-        card.addView(header);
+        title.setGravity(Gravity.CENTER);
+        card.addView(title,new LinearLayout.LayoutParams(-1,dp(25)));
 
-        SeekBar slider=new SeekBar(this);
-        slider.setMax(Math.max(1,max-min));
-        slider.setProgress(value-min);
-        if(Build.VERSION.SDK_INT>=21){
-            slider.setProgressTintList(android.content.res.ColorStateList.valueOf(color));
-            slider.setThumbTintList(android.content.res.ColorStateList.valueOf(color));
-            slider.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(48,62,84)));
-        }
-        LinearLayout.LayoutParams seekLp=new LinearLayout.LayoutParams(-1,dp(36));
-        seekLp.setMargins(0,dp(2),0,dp(0));
-        card.addView(slider,seekLp);
+        TextView val=label(value+suffix,20,color,true);
+        val.setGravity(Gravity.CENTER);
+        card.addView(val,new LinearLayout.LayoutParams(-1,dp(31)));
+
+        RotaryKnob knob=new RotaryKnob(min,max,value,color,suffix,v->{
+            val.setText(v+suffix);
+            action.set(v);
+            prefs.edit().putInt(key,v).apply();
+        });
+        LinearLayout.LayoutParams knobLp=new LinearLayout.LayoutParams(dp(184),dp(184));
+        knobLp.gravity=Gravity.CENTER;
+        card.addView(knob,knobLp);
 
         LinearLayout scale=new LinearLayout(this);
         scale.setGravity(Gravity.CENTER_VERTICAL);
         TextView low=label(min+suffix,10,Color.LTGRAY,false);
-        TextView center=label("GESER UNTUK MENGATUR",9,Color.rgb(135,155,180),false);
-        center.setGravity(Gravity.CENTER);
+        TextView rangeLabel=label("PUTAR 270°",10,Color.rgb(145,165,190),true);
+        rangeLabel.setGravity(Gravity.CENTER);
         TextView high=label(max+suffix,10,Color.LTGRAY,false);
         high.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
-        scale.addView(low,new LinearLayout.LayoutParams(0,dp(18),1));
-        scale.addView(center,new LinearLayout.LayoutParams(0,dp(18),2));
-        scale.addView(high,new LinearLayout.LayoutParams(0,dp(18),1));
+        scale.addView(low,new LinearLayout.LayoutParams(0,dp(20),1));
+        scale.addView(rangeLabel,new LinearLayout.LayoutParams(0,dp(20),2));
+        scale.addView(high,new LinearLayout.LayoutParams(0,dp(20),1));
         card.addView(scale);
-
-        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
-            public void onProgressChanged(SeekBar bar,int progress,boolean fromUser){
-                int v=min+progress;
-                val.setText(v+suffix);
-                if(fromUser){
-                    action.set(v);
-                    prefs.edit().putInt(key,v).apply();
-                }
-            }
-            public void onStartTrackingTouch(SeekBar bar){}
-            public void onStopTrackingTouch(SeekBar bar){}
-        });
         action.set(value);
+    }
+
+    private class RotaryKnob extends View{
+        private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int min,max,accent;
+        private final String suffix;
+        private final java.util.function.IntConsumer listener;
+        private int value;
+        private float downAngle,downValue;
+        private boolean dragging=false;
+        private final int[] colors={Color.rgb(255,45,105),Color.rgb(255,150,35),Color.rgb(255,225,45),Color.rgb(55,235,125),Color.rgb(35,210,255),Color.rgb(75,105,255),Color.rgb(190,70,255),Color.rgb(255,55,190)};
+        RotaryKnob(int min,int max,int value,int accent,String suffix,java.util.function.IntConsumer listener){
+            super(MainActivity.this);this.min=min;this.max=max;this.value=value;this.accent=accent;this.suffix=suffix;this.listener=listener;
+            setLayerType(View.LAYER_TYPE_SOFTWARE,null);
+            setContentDescription("Rotary control");
+        }
+        private float angleAt(float x,float y){return (float)Math.toDegrees(Math.atan2(y-getHeight()/2f,x-getWidth()/2f));}
+        private float normAngle(float a){while(a<135)a+=360;while(a>405)a-=360;return Math.max(135,Math.min(405,a));}
+        private float valueAngle(){return 135f+270f*(value-min)/Math.max(1f,max-min);}
+        protected void onDraw(Canvas c){
+            super.onDraw(c);
+            float cx=getWidth()/2f,cy=getHeight()/2f;
+            float radius=Math.min(getWidth(),getHeight())*.39f;
+            float ring=dp(9);
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(ring);p.setStrokeCap(Paint.Cap.ROUND);
+            p.setColor(Color.rgb(39,53,74));
+            c.drawArc(cx-radius,cy-radius,cx+radius,cy+radius,135,270,false,p);
+            p.setShader(new android.graphics.SweepGradient(cx,cy,colors,null));
+            c.drawArc(cx-radius,cy-radius,cx+radius,cy+radius,135,270,false,p);
+            p.setShader(null);
+            p.setStrokeWidth(dp(2));p.setColor(Color.argb(85,255,255,255));
+            for(int i=0;i<=30;i++){
+                float a=(float)Math.toRadians(135+i*9);
+                float r1=radius+dp(9),r2=radius+dp(i%5==0?17:13);
+                c.drawLine(cx+(float)Math.cos(a)*r1,cy+(float)Math.sin(a)*r1,cx+(float)Math.cos(a)*r2,cy+(float)Math.sin(a)*r2,p);
+            }
+            p.setStyle(Paint.Style.FILL);
+            p.setShader(new android.graphics.RadialGradient(cx-radius*.22f,cy-radius*.28f,radius*1.8f,new int[]{Color.rgb(65,82,108),Color.rgb(20,29,45),Color.rgb(8,13,23)},null,android.graphics.Shader.TileMode.CLAMP));
+            c.drawCircle(cx,cy,radius-dp(5),p);p.setShader(null);
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setColor(Color.rgb(93,112,143));c.drawCircle(cx,cy,radius-dp(5),p);
+            float a=(float)Math.toRadians(valueAngle());
+            float px=cx+(float)Math.cos(a)*(radius-dp(20)),py=cy+(float)Math.sin(a)*(radius-dp(20));
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(dp(4));p.setStrokeCap(Paint.Cap.ROUND);p.setColor(accent);
+            p.setShadowLayer(dp(7),0,0,accent);c.drawLine(cx,cy,px,py,p);p.clearShadowLayer();
+            p.setStyle(Paint.Style.FILL);p.setColor(Color.WHITE);c.drawCircle(px,py,dp(5),p);
+            p.setColor(Color.rgb(7,13,25));c.drawCircle(cx,cy,dp(8),p);
+            p.setTextAlign(Paint.Align.CENTER);p.setTypeface(Typeface.DEFAULT_BOLD);p.setTextSize(dp(11));p.setColor(Color.LTGRAY);
+            c.drawText("UNYIL",cx,cy+radius*.34f,p);
+        }
+        public boolean onTouchEvent(MotionEvent e){
+            float angle=normAngle(angleAt(e.getX(),e.getY()));
+            if(e.getAction()==MotionEvent.ACTION_DOWN){
+                getParent().requestDisallowInterceptTouchEvent(true);
+                downAngle=angle;downValue=value;dragging=true;return true;
+            }
+            if(e.getAction()==MotionEvent.ACTION_MOVE&&dragging){
+                float delta=angle-downAngle;
+                int next=Math.max(min,Math.min(max,Math.round(downValue+delta/270f*(max-min))));
+                if(next!=value){value=next;listener.accept(value);invalidate();}
+                return true;
+            }
+            if(e.getAction()==MotionEvent.ACTION_UP||e.getAction()==MotionEvent.ACTION_CANCEL){
+                dragging=false;getParent().requestDisallowInterceptTouchEvent(false);
+                if(e.getAction()==MotionEvent.ACTION_UP)performClick();return true;
+            }
+            return true;
+        }
+        public boolean performClick(){super.performClick();return true;}
     }
     private void applyGain(){applyOutputGain();}
     private void applyOutputGain(){
