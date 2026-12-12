@@ -10,7 +10,7 @@
   <service android:name=".AudioOverlayService" android:exported="false" android:foregroundServiceType="specialUse">
    <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Floating audio volume controls overlay"/>
   </service>
-  <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait">
+  <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="landscape">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
   </activity>
  </application>
