@@ -60,9 +60,19 @@ public class MainActivity extends Activity {
         requestSpectrumPermissionAndStart();
         requestOverlayAndStart();
     }
+    private static final int OVERLAY_PERMISSION_REQUEST=702;
     private void requestOverlayAndStart(){
-        // Tidak memakai panel atau tombol mengambang. Layanan ini hanya menjaga EQ latar belakang.
-        startOverlayService();
+        if(Build.VERSION.SDK_INT>=23 && !Settings.canDrawOverlays(this)){
+            Intent permission=new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName()));
+            startActivityForResult(permission,OVERLAY_PERMISSION_REQUEST);
+        } else startOverlayService();
+    }
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==OVERLAY_PERMISSION_REQUEST){
+            if(Build.VERSION.SDK_INT<23 || Settings.canDrawOverlays(this)) startOverlayService();
+            else Toast.makeText(this,"Aktifkan izin tampil di atas aplikasi untuk spektrum overlay.",Toast.LENGTH_LONG).show();
+        }
     }
     private void requestSpectrumPermissionAndStart(){
         if(Build.VERSION.SDK_INT>=23 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
