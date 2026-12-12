@@ -107,8 +107,8 @@ public class MainActivity extends Activity {
         MountainEqView graph=new MountainEqView(curve,range[0],range[1],
             isLeft?Color.rgb(40,220,255):Color.rgb(255,75,190),
             (band,v)->{
-                curve[band]=(short)v;
-                levels[band]=(short)v;
+                curve[band.intValue()]=v.shortValue();
+                levels[band.intValue()]=v.shortValue();
                 applyEq();
                 prefs.edit().putInt("band_"+band,v).apply();
             });
