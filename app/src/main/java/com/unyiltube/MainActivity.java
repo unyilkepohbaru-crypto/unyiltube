@@ -35,7 +35,6 @@ public class MainActivity extends Activity {
     private short[] range, levels;
     private short[] leftCurve, rightCurve;
     private float[] leftPositions, rightPositions;
-    private boolean leftEqOn=true, rightEqOn=true;
     private short bands;
     private final java.util.ArrayList<VerticalFader> leftFaders=new java.util.ArrayList<>();
     private final java.util.ArrayList<VerticalFader> rightFaders=new java.util.ArrayList<>();
@@ -112,7 +111,7 @@ public class MainActivity extends Activity {
     private void buildMixer(){
         panel.removeAllViews();
         try{
-            eq=new Equalizer(0,0); eq.setEnabled(true); range=eq.getBandLevelRange(); bands=eq.getNumberOfBands(); levels=new short[bands];
+            eq=AudioOverlayService.getEqualizer(); eq.setEnabled(true); range=eq.getBandLevelRange(); bands=eq.getNumberOfBands(); levels=new short[bands];
             for(short i=0;i<bands;i++){levels[i]=(short)prefs.getInt("band_"+i,eq.getBandLevel(i)); eq.setBandLevel(i,levels[i]);}
             leftCurve=levels.clone(); rightCurve=levels.clone();
             leftPositions=new float[bands]; rightPositions=new float[bands];
@@ -121,7 +120,6 @@ public class MainActivity extends Activity {
                 leftPositions[i]=prefs.getFloat("left_x_"+i,def);
                 rightPositions[i]=prefs.getFloat("right_x_"+i,def);
             }
-            leftEqOn=prefs.getBoolean("left_eq_on",true); rightEqOn=prefs.getBoolean("right_eq_on",true);
             panel.addView(label("DUAL EQUALIZER  •  L / R",16,WHITE,true));
             panel.addView(label("Kiri (L) dan kanan (R) • fader tidak saling mengikuti",11,Color.LTGRAY,false));
             addEqFaders("CHANNEL L",leftFaders);
@@ -135,7 +133,7 @@ public class MainActivity extends Activity {
         addSlider("BASS",-12,12,0,v->applyRange(60,250,v)," dB");
         addSlider("MID",-12,12,0,v->applyRange(250,4000,v)," dB");
         addSlider("TREBLE",-12,12,0,v->applyRange(4000,20000,v)," dB");
-        try{bassBoost=new BassBoost(0,0);bassBoost.setEnabled(true);addSlider("BASS BOOST",0,1000,0,v->{try{bassBoost.setStrength((short)v);}catch(Exception ignored){}},"%");}
+        try{bassBoost=AudioOverlayService.getBassBoost();bassBoost.setEnabled(true);addSlider("BASS BOOST",0,1000,0,v->{try{bassBoost.setStrength((short)v);}catch(Exception ignored){}},"%");}
         catch(Exception e){panel.addView(label("Bass Boost tidak didukung perangkat.",11,Color.LTGRAY,false));}
         int max=audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC), cur=audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
         addSlider("VOLUME",0,max,cur,v->audioManager.setStreamVolume(AudioManager.STREAM_MUSIC,v,0)," / "+max);
@@ -153,19 +151,7 @@ public class MainActivity extends Activity {
             isLeft?Color.rgb(40,220,255):Color.rgb(255,75,190),true);
         card.addView(heading);
         card.addView(label("Geser titik kiri/kanan untuk posisi • atas/bawah untuk gain",10,Color.LTGRAY,false));
-        CheckBox power=new CheckBox(this);
-        power.setText("EQ "+(isLeft?"L":"R")+"  ON");
-        power.setTextColor(Color.rgb(65,230,115));
-        power.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(65,230,115)));
-        power.setChecked(isLeft?leftEqOn:rightEqOn);
-        card.addView(power);
-        power.setOnCheckedChangeListener((button,checked)->{
-            if(isLeft){leftEqOn=checked;prefs.edit().putBoolean("left_eq_on",checked).apply();}
-            else{rightEqOn=checked;prefs.edit().putBoolean("right_eq_on",checked).apply();}
-            power.setText("EQ "+(isLeft?"L":"R")+"  "+(checked?"ON":"OFF"));
-            power.setTextColor(checked?Color.rgb(65,230,115):Color.LTGRAY);
-            applyEq();
-        });
+        card.addView(label("EQ SELALU ON",11,Color.rgb(65,230,115),true));
         short[] curve=isLeft?leftCurve:rightCurve;
         float[] positions=isLeft?leftPositions:rightPositions;
         MountainEqView graph=new MountainEqView(curve,positions,range[0],range[1],
@@ -309,8 +295,7 @@ public class MainActivity extends Activity {
     private int progressToFreq(int p,int min,int max){return (int)Math.round(min*Math.pow((double)max/min,p/1000.0));}
     private void applyEq(){
         if(eq==null||levels==null)return;
-        try{eq.setEnabled(leftEqOn||rightEqOn);}catch(Exception ignored){}
-        if(!leftEqOn&&!rightEqOn)return;
+        try{eq.setEnabled(true);}catch(Exception ignored){}
         boolean hOn=prefs.getBoolean("hpf_on",false), lOn=prefs.getBoolean("lpf_on",false);
         int hHz=prefs.getInt("hpf_hz",80), lHz=prefs.getInt("lpf_hz",18000);
         int hSlope=prefs.getInt("hpf_slope",12), lSlope=prefs.getInt("lpf_slope",12);
@@ -367,5 +352,5 @@ public class MainActivity extends Activity {
         }
         public boolean performClick(){super.performClick();return true;}
     }
-    @Override protected void onDestroy(){if(visualizer!=null){try{visualizer.setEnabled(false);visualizer.release();}catch(Exception ignored){}}if(eq!=null){try{eq.setEnabled(false);eq.release();}catch(Exception ignored){}}if(bassBoost!=null){try{bassBoost.setEnabled(false);bassBoost.release();}catch(Exception ignored){}}super.onDestroy();}
+    @Override protected void onDestroy(){if(visualizer!=null){try{visualizer.setEnabled(false);visualizer.release();}catch(Exception ignored){}}super.onDestroy();}
 }
