@@ -39,6 +39,7 @@ public class MainActivity extends Activity {
     private float[] eqPositions;
     private short bands;
     private int gain=0;
+    private boolean eqOn=true, powerBoostOn=false, bassBoostOn=false;
     private final int[] rgb={Color.rgb(255,55,95),Color.rgb(255,145,35),Color.rgb(255,220,45),Color.rgb(65,230,115),Color.rgb(35,205,255),Color.rgb(65,115,255),Color.rgb(180,75,255),Color.rgb(255,65,190)};
 
     @Override protected void onCreate(Bundle state){
@@ -106,7 +107,9 @@ public class MainActivity extends Activity {
     private void buildMixer(){
         panel.removeAllViews();
         try{
-            eq=AudioOverlayService.getEqualizer(); eq.setEnabled(true); range=eq.getBandLevelRange(); bands=eq.getNumberOfBands(); levels=new short[bands];
+            eq=AudioOverlayService.getEqualizer(); range=eq.getBandLevelRange(); bands=eq.getNumberOfBands(); levels=new short[bands];
+            eqOn=prefs.getBoolean("eq_on",true); powerBoostOn=prefs.getBoolean("power_boost_on",false); bassBoostOn=prefs.getBoolean("bass_boost_on",false);
+            if(eq!=null)eq.setEnabled(eqOn);
             for(short i=0;i<bands;i++){levels[i]=(short)prefs.getInt("band_"+i,eq.getBandLevel(i)); eq.setBandLevel(i,levels[i]);}
             eqCurve=new short[EQ_POINTS]; eqPositions=new float[EQ_POINTS];
             for(int i=0;i<EQ_POINTS;i++){
@@ -117,6 +120,7 @@ public class MainActivity extends Activity {
             updateLevelsFromCurve();
             panel.addView(label("10-BAND GRAPHIC EQUALIZER",16,WHITE,true));
             panel.addView(label("Satu grafik untuk audio kiri dan kanan (L + R)",11,Color.LTGRAY,false));
+            addEffectSwitches();
             addSingleEqGraph();
             addFilterControls();
         }catch(Exception e){panel.addView(label("Equalizer sistem tidak tersedia pada HP ini.",13,Color.YELLOW,false));}
@@ -127,7 +131,7 @@ public class MainActivity extends Activity {
         addSlider("BASS",-12,12,0,v->applyRange(60,250,v)," dB");
         addSlider("MID",-12,12,0,v->applyRange(250,4000,v)," dB");
         addSlider("TREBLE",-12,12,0,v->applyRange(4000,20000,v)," dB");
-        try{bassBoost=AudioOverlayService.getBassBoost();bassBoost.setEnabled(true);addSlider("BASS BOOST",0,1000,0,v->{try{bassBoost.setStrength((short)v);}catch(Exception ignored){}},"%");}
+        try{bassBoost=AudioOverlayService.getBassBoost();bassBoost.setEnabled(bassBoostOn);addSlider("BASS BOOST",0,1000,0,v->{try{bassBoost.setStrength((short)v);bassBoost.setEnabled(bassBoostOn);}catch(Exception ignored){}},"%");}
         catch(Exception e){panel.addView(label("Bass Boost tidak didukung perangkat.",11,Color.LTGRAY,false));}
         int max=audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC), cur=audioManager.getStreamVolume(AudioManager.STREAM_MUSIC);
         addSlider("VOLUME",0,max,cur,v->audioManager.setStreamVolume(AudioManager.STREAM_MUSIC,v,0)," / "+max);
@@ -144,6 +148,22 @@ public class MainActivity extends Activity {
         }
         return nearest;
     }
+    private void addEffectSwitches(){
+        LinearLayout card=new LinearLayout(this); card.setOrientation(1); card.setPadding(dp(10),dp(8),dp(10),dp(8)); card.setBackground(round(CARD,14));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.setMargins(0,dp(7),0,dp(7)); panel.addView(card,lp);
+        card.addView(label("KONTROL EFEK AUDIO",14,WHITE,true));
+        addEffectToggle(card,"EQUALIZER","eq_on",eqOn,on->{eqOn=on;applyEq();});
+        addEffectToggle(card,"POWER BOOST","power_boost_on",powerBoostOn,on->{powerBoostOn=on;applyEq();});
+        addEffectToggle(card,"BASS BOOST","bass_boost_on",bassBoostOn,on->{bassBoostOn=on;if(bassBoost!=null)try{bassBoost.setEnabled(on);}catch(Exception ignored){}});
+    }
+    private void addEffectToggle(LinearLayout parent,String title,String key,boolean initial,java.util.function.Consumer<Boolean> changed){
+        LinearLayout row=new LinearLayout(this); row.setGravity(Gravity.CENTER_VERTICAL); row.setPadding(dp(4),dp(3),dp(4),dp(3));
+        TextView name=label(title,12,WHITE,true); row.addView(name,new LinearLayout.LayoutParams(0,dp(42),1));
+        Switch sw=new Switch(this); sw.setText("ON"); sw.setTextColor(Color.rgb(65,230,115)); sw.setChecked(initial);
+        sw.setOnCheckedChangeListener((button,on)->{prefs.edit().putBoolean(key,on).apply();changed.accept(on);});
+        row.addView(sw); parent.addView(row);
+    }
+
     private void addSingleEqGraph(){
         LinearLayout card=new LinearLayout(this);
         card.setOrientation(1); card.setPadding(dp(10),dp(9),dp(10),dp(9));
@@ -152,7 +172,7 @@ public class MainActivity extends Activity {
         lp.setMargins(0,dp(7),0,dp(7)); panel.addView(card,lp);
         card.addView(label("♫  UNIFIED EQ  •  10 TITIK",14,Color.rgb(40,220,255),true));
         card.addView(label("Geser 10 titik untuk mengatur kurva suara L + R bersama",10,Color.LTGRAY,false));
-        card.addView(label("EQ SELALU ON",11,Color.rgb(65,230,115),true));
+        card.addView(label("Zoom grafik dengan dua jari • geser titik dengan satu jari",10,Color.LTGRAY,false));
         MountainEqView graph=new MountainEqView(eqCurve,eqPositions,range[0],range[1],
             Color.rgb(40,220,255),(point,v)->{
                 eqCurve[point]=v.shortValue();
@@ -188,8 +208,13 @@ public class MainActivity extends Activity {
         private final int min,max,lineColor;
         private final java.util.function.BiConsumer<Integer,Integer> changed;
         private int active=-1;
+        private float graphScale=1f;
+        private final android.view.ScaleGestureDetector scaleDetector;
         MountainEqView(short[] values,float[] positions,int min,int max,int color,java.util.function.BiConsumer<Integer,Integer> changed){
             super(MainActivity.this); this.values=values;this.positions=positions;this.min=min;this.max=max;this.lineColor=color;this.changed=changed;
+            scaleDetector=new android.view.ScaleGestureDetector(MainActivity.this,new android.view.ScaleGestureDetector.SimpleOnScaleGestureListener(){
+                public boolean onScale(android.view.ScaleGestureDetector detector){graphScale=Math.max(0.70f,Math.min(1.75f,graphScale*detector.getScaleFactor()));android.view.ViewGroup.LayoutParams lp=getLayoutParams();if(lp!=null){lp.height=dp(Math.round(248*graphScale));setLayoutParams(lp);requestLayout();}return true;}
+            });
             setLayerType(View.LAYER_TYPE_SOFTWARE,null);
         }
         private float xFor(int i){float left=dp(39),right=getWidth()-dp(8);return left+(right-left)*positions[i];}
@@ -242,6 +267,8 @@ public class MainActivity extends Activity {
             }
         }
         public boolean onTouchEvent(MotionEvent e){
+            scaleDetector.onTouchEvent(e);
+            if(e.getPointerCount()>1 || e.getAction()==MotionEvent.ACTION_POINTER_DOWN || e.getAction()==MotionEvent.ACTION_POINTER_UP){active=-1;getParent().requestDisallowInterceptTouchEvent(true);return true;}
             float left=dp(39),right=getWidth()-dp(8),usable=Math.max(1,right-left);
             float top=dp(18),bottom=getHeight()-dp(38);
             if(e.getAction()==MotionEvent.ACTION_DOWN){
@@ -326,7 +353,7 @@ public class MainActivity extends Activity {
     private int progressToFreq(int p,int min,int max){return (int)Math.round(min*Math.pow((double)max/min,p/1000.0));}
     private void applyEq(){
         if(eq==null||levels==null)return;
-        try{eq.setEnabled(true);}catch(Exception ignored){}
+        try{eq.setEnabled(eqOn);}catch(Exception ignored){}
         boolean hOn=prefs.getBoolean("hpf_on",false), lOn=prefs.getBoolean("lpf_on",false);
         int hHz=prefs.getInt("hpf_hz",80), lHz=prefs.getInt("lpf_hz",18000);
         int hSlope=prefs.getInt("hpf_slope",12), lSlope=prefs.getInt("lpf_slope",12);
@@ -334,7 +361,7 @@ public class MainActivity extends Activity {
             double hz=Math.max(1,eq.getCenterFreq(i)/1000.0); double cut=0;
             if(hOn && hz<hHz) cut-=hSlope*(Math.log(hHz/hz)/Math.log(2));
             if(lOn && hz>lHz) cut-=lSlope*(Math.log(hz/lHz)/Math.log(2));
-            int v=(int)Math.round(levels[i]+gain*100+cut*100);
+            int v=(int)Math.round(levels[i]+(powerBoostOn?gain*100:0)+cut*100);
             v=Math.max(range[0],Math.min(range[1],v));
             try{eq.setBandLevel(i,(short)v);}catch(Exception ignored){}
         }
