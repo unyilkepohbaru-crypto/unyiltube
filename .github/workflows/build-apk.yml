@@ -1,49 +1,38 @@
-name: Build UNYILTUBE APK
-
+name: Build UNYILAUDIO APK
 on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@v4
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Install Android SDK packages
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
-          echo "Using SDK manager: $SDKMANAGER"
           yes | "$SDKMANAGER" --licenses
           "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-
       - name: Build debug APK
         run: gradle assembleDebug --stacktrace
-
       - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk unyiltube.apk
-
+        run: cp app/build/outputs/apk/debug/app-debug.apk unyilaudio.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: unyiltube-apk
-          path: unyiltube.apk
+          name: unyilaudio-apk
+          path: unyilaudio.apk
           if-no-files-found: error
