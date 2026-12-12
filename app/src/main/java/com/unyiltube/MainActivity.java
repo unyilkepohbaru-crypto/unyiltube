@@ -15,6 +15,10 @@ import android.media.audiofx.BassBoost;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.content.SharedPreferences;
+import android.content.Intent;
+import android.net.Uri;
+import android.provider.Settings;
+import android.os.Build;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
@@ -42,7 +46,23 @@ public class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this); panel=new LinearLayout(this); panel.setOrientation(1); panel.setPadding(dp(3),dp(5),dp(3),dp(14)); scroll.addView(panel);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1)); setContentView(root);
         buildMixer();
+        requestOverlayAndStart();
     }
+    private void requestOverlayAndStart(){
+        if(Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)){
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("Izin tampil di atas aplikasi lain")
+                .setMessage("Izinkan UNYILAUDIO tampil mengambang agar volume HP bisa dikontrol saat membuka aplikasi lain.")
+                .setPositiveButton("BUKA PENGATURAN",(d,w)->{Intent i=new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:"+getPackageName()));startActivity(i);})
+                .setNegativeButton("NANTI",null).show();
+        } else startOverlayService();
+    }
+    private void startOverlayService(){
+        Intent i=new Intent(this,AudioOverlayService.class);
+        if(Build.VERSION.SDK_INT>=26) startForegroundService(i); else startService(i);
+    }
+    @Override protected void onResume(){super.onResume();if(Build.VERSION.SDK_INT>=23 && Settings.canDrawOverlays(this)) startOverlayService();}
+
     private void buildMixer(){
         panel.removeAllViews();
         try{
