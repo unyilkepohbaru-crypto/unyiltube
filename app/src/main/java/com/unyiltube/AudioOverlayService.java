@@ -4,6 +4,7 @@ import android.app.*;
 import android.content.*;
 import android.media.audiofx.Equalizer;
 import android.media.audiofx.BassBoost;
+import android.media.audiofx.LoudnessEnhancer;
 import android.os.*;
 import android.content.SharedPreferences;
 
@@ -11,6 +12,7 @@ public class AudioOverlayService extends Service {
     private static final String CH="unyilaudio_eq_service";
     private static Equalizer systemEq;
     private static BassBoost systemBassBoost;
+    private static LoudnessEnhancer systemLoudnessEnhancer;
 
     public static synchronized Equalizer getEqualizer() {
         if(systemEq==null) {
@@ -28,12 +30,19 @@ public class AudioOverlayService extends Service {
         return systemBassBoost;
     }
 
+    public static synchronized LoudnessEnhancer getLoudnessEnhancer() {
+        if(systemLoudnessEnhancer==null) { try { systemLoudnessEnhancer=new LoudnessEnhancer(0); systemLoudnessEnhancer.setEnabled(false); } catch(Exception e) { systemLoudnessEnhancer=null; } }
+        return systemLoudnessEnhancer;
+    }
+
     private void ensureAudioEffects() {
         SharedPreferences p=getSharedPreferences("unyilaudio_settings",MODE_PRIVATE);
         Equalizer e=getEqualizer();
         if(e!=null) try { e.setEnabled(p.getBoolean("eq_on",true)); } catch(Exception ignored) {}
         BassBoost b=getBassBoost();
         if(b!=null) try { b.setEnabled(p.getBoolean("bass_boost_on",false)); } catch(Exception ignored) {}
+        LoudnessEnhancer le=getLoudnessEnhancer();
+        if(le!=null) try { le.setEnabled(false); } catch(Exception ignored) {}
     }
 
     @Override public void onCreate() {
@@ -60,6 +69,7 @@ public class AudioOverlayService extends Service {
         synchronized(AudioOverlayService.class) {
             if(systemEq!=null) { try { systemEq.setEnabled(false); systemEq.release(); } catch(Exception ignored) {} systemEq=null; }
             if(systemBassBoost!=null) { try { systemBassBoost.setEnabled(false); systemBassBoost.release(); } catch(Exception ignored) {} systemBassBoost=null; }
+            if(systemLoudnessEnhancer!=null) { try { systemLoudnessEnhancer.setEnabled(false); systemLoudnessEnhancer.release(); } catch(Exception ignored) {} systemLoudnessEnhancer=null; }
         }
         super.onDestroy();
     }
