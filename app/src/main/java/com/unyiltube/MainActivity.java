@@ -85,8 +85,7 @@ public class MainActivity extends Activity {
 
         View youtube=createYouTubeSection();
         LinearLayout.LayoutParams youtubeLp=new LinearLayout.LayoutParams(-1,0,1.15f);
-        youtubeLp.topMargin=dp(18); // Turunkan area YouTube agar video tidak terlalu menempel di atas.
-        youtubeLp.bottomMargin=dp(7);
+        youtubeLp.setMargins(dp(22),dp(18),dp(22),dp(7)); // Persempit area YouTube dan beri jarak dari tepi layar.
         root.addView(youtube,youtubeLp);
 
         LinearLayout mixerColumn=new LinearLayout(this);
@@ -105,8 +104,9 @@ public class MainActivity extends Activity {
         actionRow.addView(saveButton,new LinearLayout.LayoutParams(0,dp(38),1));
         actionRow.addView(lockButton,new LinearLayout.LayoutParams(0,dp(38),1));
         LinearLayout.LayoutParams actionRowLp=new LinearLayout.LayoutParams(-1,-2);
-        actionRowLp.topMargin=dp(10); // Turunkan tombol simpan dan kunci sekitar 1 cm.
-        root.addView(actionRow,actionRowLp);
+        actionRowLp.topMargin=dp(10); // Tombol simpan dan kunci terlihat di bagian paling atas.
+        actionRowLp.bottomMargin=dp(5);
+        root.addView(actionRow,0,actionRowLp);
         saveButton.setOnClickListener(v->{
             boolean ok=saveAllSettings();
             Toast.makeText(this,ok?"Pengaturan berhasil disimpan permanen":"Gagal menyimpan pengaturan",Toast.LENGTH_SHORT).show();
