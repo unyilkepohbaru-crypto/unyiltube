@@ -178,17 +178,9 @@ public class MainActivity extends Activity {
         addConsoleKnob(controls,"BOOST",-12,6,prefs.getInt("control_volume_boost",3),Color.rgb(35,190,255),v->{gain=v;applyOutputGain();prefs.edit().putInt("control_volume_boost",v).apply();});
         addConsoleKnob(controls,"BASS",0,1000,prefs.getInt("control_bass_boost",0),Color.rgb(35,190,255),v->{try{if(bassBoost==null)bassBoost=AudioOverlayService.getBassBoost();if(bassBoost!=null){bassBoost.setStrength((short)v);bassBoost.setEnabled(bassBoostOn);}}catch(Exception ignored){}prefs.edit().putInt("control_bass_boost",v).apply();});
 
-        LinearLayout spectrum=new LinearLayout(this);spectrum.setGravity(Gravity.CENTER_VERTICAL);
-        spectrum.setPadding(dp(7),dp(4),dp(7),dp(4));spectrum.setBackground(round(Color.rgb(22,28,37),8));
-        shell.addView(spectrum,new LinearLayout.LayoutParams(-1,dp(88)));
-        for(int i=0;i<7;i++){
-            LinearLayout col=new LinearLayout(this);col.setGravity(Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);col.setOrientation(1);
-            LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,-1,1);cp.setMargins(dp(2),0,dp(2),0);
-            TextView bar=label(" ",8,rgb[(i+3)%rgb.length],true);
-            GradientDrawable gd=new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,new int[]{Color.rgb(35,220,75),Color.rgb(230,220,35),Color.rgb(255,55,55)});
-            gd.setCornerRadius(dp(2));bar.setBackground(gd);
-            int h=22+(i*19)%52;col.addView(bar,new LinearLayout.LayoutParams(-1,dp(h)));spectrum.addView(col,cp);
-        }
+        SpectrumBarsView spectrum=new SpectrumBarsView();
+        LinearLayout.LayoutParams spectrumLp=new LinearLayout.LayoutParams(-1,dp(88));
+        spectrumLp.setMargins(0,dp(5),0,dp(5));shell.addView(spectrum,spectrumLp);
 
         LinearLayout faders=new LinearLayout(this);faders.setGravity(Gravity.CENTER);faders.setPadding(dp(3),dp(8),dp(3),dp(2));
         faders.setBackground(round(Color.rgb(20,26,36),10));shell.addView(faders,new LinearLayout.LayoutParams(-1,dp(142)));
@@ -213,6 +205,31 @@ public class MainActivity extends Activity {
         TextView t=label(name,11,Color.WHITE,true);t.setGravity(Gravity.CENTER);
         slot.addView(t,new LinearLayout.LayoutParams(-1,dp(24)));
         parent.addView(slot,new LinearLayout.LayoutParams(0,-1,1));
+    }
+
+    private class SpectrumBarsView extends View{
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int[] colors={0xffff315b,0xffff8a24,0xffffdf35,0xff45ef78,0xff20dfff,0xff477cff,0xffbd55ff};
+        SpectrumBarsView(){super(MainActivity.this);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
+        @Override protected void onDraw(Canvas c){
+            super.onDraw(c);
+            float w=getWidth(),h=getHeight();
+            paint.setColor(Color.rgb(22,28,37));c.drawRoundRect(0,0,w,h,dp(8),dp(8),paint);
+            float[] levels=AudioOverlayService.getSpectrumLevels();
+            int count=32;float gap=dp(3);float barW=Math.max(dp(2),(w-gap*(count+1))/count);
+            for(int n=0;n<count;n++){
+                int idx=Math.min(levels.length-1,(int)((long)n*levels.length/count));
+                float level=levels[idx];
+                float boost=(float)(0.10+0.90*level);
+                float barH=Math.max(dp(3),(h-dp(16))*boost);
+                float x=gap+n*(barW+gap),y=(h-barH)/2f;
+                paint.setColor(colors[Math.min(colors.length-1,n*colors.length/count)]);
+                paint.setShadowLayer(dp(5),0,0,paint.getColor());
+                c.drawRoundRect(x,y,x+barW,y+barH,dp(3),dp(3),paint);
+                paint.clearShadowLayer();
+            }
+            postInvalidateDelayed(35);
+        }
     }
 
     private class WaveStrip extends View{
