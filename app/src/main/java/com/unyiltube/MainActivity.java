@@ -71,6 +71,7 @@ public class MainActivity extends Activity {
             panel.addView(label("EQUALIZER  •  "+bands+" BAND HP",16,WHITE,true));
             panel.addView(label("Geser fader untuk mengatur frekuensi",11,Color.LTGRAY,false));
             addEqFaders();
+            addFilterControls();
         }catch(Exception e){panel.addView(label("Equalizer sistem tidak tersedia pada HP ini.",13,Color.YELLOW,false));}
         addTitle("KONTROL MIXER");
         strip=null;
@@ -94,12 +95,65 @@ public class MainActivity extends Activity {
             LinearLayout cell=new LinearLayout(this); cell.setOrientation(1); cell.setGravity(Gravity.CENTER);
             TextView val=label((levels[i]/100)+"dB",10,color,true);
             VerticalFader f=new VerticalFader(range[0],range[1],levels[i],color);
-            f.setOnValueChanged(v->{levels[band]=(short)v;try{eq.setBandLevel(band,(short)v);}catch(Exception ignored){} prefs.edit().putInt("band_"+band,v).apply();val.setText((v/100)+"dB");});
+            f.setOnValueChanged(v->{levels[band]=(short)v;applyEq(); prefs.edit().putInt("band_"+band,v).apply();val.setText((v/100)+"dB");});
             cell.addView(val); cell.addView(f,new LinearLayout.LayoutParams(dp(25),dp(145)));
             cell.addView(label(hz>=1000?String.format(Locale.US,"%.1fk",hz/1000f):String.valueOf(hz),9,Color.LTGRAY,false));
             row.addView(cell,new LinearLayout.LayoutParams(dp(40),-2));
         }
         hs.addView(row); panel.addView(hs);
+    }
+
+    // HPF/LPF di sini adalah pendekatan memakai band-band EQ bawaan perangkat,
+    // bukan filter DSP penuh. Hasil dan cakupan aplikasi lain bergantung pada Android/OEM.
+    private void addFilterControls(){
+        addTitle("HPF / LPF  •  FILTER DALAM EQ");
+        panel.addView(label("Filter pendekatan band EQ sistem • batas pengaturan hingga 20 kHz",10,Color.LTGRAY,false));
+        addOneFilter("HPF  •  POTONG FREKUENSI RENDAH","hpf",20,1000,80,true);
+        addOneFilter("LPF  •  POTONG FREKUENSI TINGGI","lpf",1000,20000,18000,false);
+    }
+    private void addOneFilter(String title,String key,int minHz,int maxHz,int defaultHz,boolean highPass){
+        LinearLayout card=new LinearLayout(this); card.setOrientation(1); card.setPadding(dp(10),dp(8),dp(10),dp(8)); card.setBackground(round(CARD,12));
+        LinearLayout.LayoutParams cardLp=new LinearLayout.LayoutParams(-1,-2); cardLp.setMargins(dp(2),dp(5),dp(2),dp(5)); panel.addView(card,cardLp);
+        LinearLayout head=new LinearLayout(this); head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView name=label(title,12,WHITE,true); head.addView(name,new LinearLayout.LayoutParams(0,dp(34),1));
+        CheckBox enabled=new CheckBox(this); enabled.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(65,230,115)));
+        enabled.setText("ON"); enabled.setTextColor(Color.rgb(65,230,115));
+        boolean on=prefs.getBoolean(key+"_on",false); enabled.setChecked(on); head.addView(enabled); card.addView(head);
+        int saved=Math.max(minHz,Math.min(maxHz,prefs.getInt(key+"_hz",defaultHz)));
+        TextView value=label(saved+" Hz",12,Color.rgb(65,230,220),true); card.addView(value);
+        SeekBar freq=new SeekBar(this); freq.setMax(1000); freq.setProgress(freqToProgress(saved,minHz,maxHz)); card.addView(freq);
+        LinearLayout slopeRow=new LinearLayout(this); slopeRow.setGravity(Gravity.CENTER_VERTICAL);
+        slopeRow.addView(label("Slope",11,Color.LTGRAY,false));
+        Spinner slope=new Spinner(this); String[] slopes={"6 dB/oct","12 dB/oct","18 dB/oct","24 dB/oct"};
+        ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,slopes); slope.setAdapter(adapter);
+        int slopeValue=prefs.getInt(key+"_slope",12); slope.setSelection(slopeValue/6-1);
+        slopeRow.addView(slope,new LinearLayout.LayoutParams(dp(150),dp(42))); card.addView(slopeRow);
+        enabled.setOnCheckedChangeListener((b,checked)->{prefs.edit().putBoolean(key+"_on",checked).apply();applyEq();});
+        freq.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar s,int p,boolean user){int hz=progressToFreq(p,minHz,maxHz);value.setText(hz+" Hz");if(user){prefs.edit().putInt(key+"_hz",hz).apply();applyEq();}}
+            public void onStartTrackingTouch(SeekBar s){}
+            public void onStopTrackingTouch(SeekBar s){}
+        });
+        slope.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+            public void onItemSelected(android.widget.AdapterView<?> a,View v,int position,long id){prefs.edit().putInt(key+"_slope",(position+1)*6).apply();applyEq();}
+            public void onNothingSelected(android.widget.AdapterView<?> a){}
+        });
+    }
+    private int freqToProgress(int hz,int min,int max){double p=Math.log((double)hz/min)/Math.log((double)max/min);return (int)Math.round(p*1000);}
+    private int progressToFreq(int p,int min,int max){return (int)Math.round(min*Math.pow((double)max/min,p/1000.0));}
+    private void applyEq(){
+        if(eq==null||levels==null)return;
+        boolean hOn=prefs.getBoolean("hpf_on",false), lOn=prefs.getBoolean("lpf_on",false);
+        int hHz=prefs.getInt("hpf_hz",80), lHz=prefs.getInt("lpf_hz",18000);
+        int hSlope=prefs.getInt("hpf_slope",12), lSlope=prefs.getInt("lpf_slope",12);
+        for(short i=0;i<bands;i++){
+            double hz=Math.max(1,eq.getCenterFreq(i)/1000.0); double cut=0;
+            if(hOn && hz<hHz) cut-=hSlope*(Math.log(hHz/hz)/Math.log(2));
+            if(lOn && hz>lHz) cut-=lSlope*(Math.log(hz/lHz)/Math.log(2));
+            int v=(int)Math.round(levels[i]+gain*100+cut*100);
+            v=Math.max(range[0],Math.min(range[1],v));
+            try{eq.setBandLevel(i,(short)v);}catch(Exception ignored){}
+        }
     }
     private void addTitle(String s){TextView t=label("🎚  "+s,16,WHITE,true);t.setPadding(dp(5),dp(12),dp(5),dp(5));panel.addView(t);}
     private interface Change{void set(int v);}
@@ -115,8 +169,8 @@ public class MainActivity extends Activity {
         TextView n=label(name,10,WHITE,true);n.setGravity(Gravity.CENTER);c.addView(n,new LinearLayout.LayoutParams(-1,dp(34)));
         action.set(value);
     }
-    private void applyGain(){if(eq==null||levels==null)return;for(short i=0;i<bands;i++){int v=Math.max(range[0],Math.min(range[1],levels[i]+gain*100));try{eq.setBandLevel(i,(short)v);}catch(Exception ignored){}}}
-    private void applyRange(int low,int high,int db){if(eq==null)return;for(short i=0;i<bands;i++){int hz=eq.getCenterFreq(i)/1000;if(hz>=low&&hz<high){int v=Math.max(range[0],Math.min(range[1],db*100));levels[i]=(short)v;try{eq.setBandLevel(i,(short)v);}catch(Exception ignored){}prefs.edit().putInt("band_"+i,v).apply();}}}
+    private void applyGain(){applyEq();}
+    private void applyRange(int low,int high,int db){if(eq==null)return;for(short i=0;i<bands;i++){int hz=eq.getCenterFreq(i)/1000;if(hz>=low&&hz<high){int v=Math.max(range[0],Math.min(range[1],db*100));levels[i]=(short)v;try{eq.setBandLevel(i,(short)v);}catch(Exception ignored){}prefs.edit().putInt("band_"+i,v).apply();}}applyEq();}
     private TextView label(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setGravity(Gravity.CENTER_VERTICAL);return t;}
     private GradientDrawable round(int color,int r){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(r));d.setStroke(dp(1),Color.rgb(48,68,96));return d;}
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
