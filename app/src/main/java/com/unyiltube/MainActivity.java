@@ -30,6 +30,7 @@ import android.os.Build;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import java.util.Locale;
+import android.speech.tts.TextToSpeech;
 
 public class MainActivity extends Activity {
     private static final int BG=Color.rgb(7,13,25), CARD=Color.rgb(17,28,46), WHITE=Color.WHITE;
@@ -45,9 +46,11 @@ public class MainActivity extends Activity {
     private Button saveButton, lockButton;
     private WebView youtubeWebView;
     private MediaPlayer samplePlayer;
+    private TextToSpeech sampleTts;
+    private boolean sampleTtsReady=false;
     private int selectedSampleSlot=0;
     private static final int SAMPLE_PICK_REQUEST=811;
-    private final String[] sampleNames={"SAMPLE 1","SAMPLE 2","SAMPLE 3","SAMPLE 4","SAMPLE 5","SAMPLE 6"};
+    private final String[] sampleNames={"KETAWA BOCIL","SAYA AKAN LAWAN","KETAWA SERAM","HIHU","SUARA KENTUT","THANK YOU"};
     private final java.util.ArrayList<MountainEqView> graphViews=new java.util.ArrayList<>();
     private LinearLayout panel, strip;
     private short[] range, levels;
@@ -64,6 +67,10 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         audioManager=(AudioManager)getSystemService(AUDIO_SERVICE);
         prefs=getSharedPreferences("unyilaudio_settings",MODE_PRIVATE);
+        sampleTts=new TextToSpeech(this,status->{
+            sampleTtsReady=(status==TextToSpeech.SUCCESS);
+            if(sampleTtsReady) sampleTts.setLanguage(new Locale("id","ID"));
+        });
         // Layout landscape tiga kolom: EQ kiri, YouTube tengah, Sample Pad kanan.
         LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.HORIZONTAL);
@@ -215,7 +222,7 @@ public class MainActivity extends Activity {
     private void playSample(int slot){
         String uriText=prefs.getString("sample_uri_"+slot,"");
         if(uriText.isEmpty()){
-            Toast.makeText(this,"Pilih file audio untuk SAMPLE "+(slot+1)+" dulu",Toast.LENGTH_SHORT).show();
+            playBuiltInSample(slot);
             return;
         }
         try{
@@ -228,6 +235,35 @@ public class MainActivity extends Activity {
             samplePlayer.setOnErrorListener((mp,what,extra)->{stopSample();Toast.makeText(this,"Audio tidak dapat diputar",Toast.LENGTH_SHORT).show();return true;});
             samplePlayer.prepareAsync();
         }catch(Exception e){stopSample();Toast.makeText(this,"Gagal membuka audio",Toast.LENGTH_SHORT).show();}
+    }
+
+    // Suara bawaan memakai Text-to-Speech Android agar Sample Pad langsung berisi.
+    // Pengguna tetap dapat mengganti setiap tombol dengan rekaman sendiri melalui PILIH.
+    private void playBuiltInSample(int slot){
+        if(!sampleTtsReady || sampleTts==null){
+            Toast.makeText(this,"Mesin suara HP sedang disiapkan. Coba lagi sebentar.",Toast.LENGTH_SHORT).show();
+            return;
+        }
+        stopSample();
+        sampleTts.stop();
+        String phrase;
+        float pitch=1.0f, rate=1.0f;
+        Locale language=new Locale("id","ID");
+        switch(slot){
+            case 0: phrase="Hahaha! Hihihi!"; pitch=1.55f; rate=1.08f; break;
+            case 1: phrase="Saya akan lawan!"; pitch=0.92f; rate=0.94f; break;
+            case 2: phrase="Hahahahaha..."; pitch=1.72f; rate=0.78f; break;
+            case 3: phrase="Hihu! Hihu!"; pitch=1.35f; rate=1.12f; break;
+            case 4: phrase="Prrrrt!"; pitch=0.72f; rate=0.82f; break;
+            default: phrase="Thank you!"; language=Locale.US; pitch=1.0f; rate=0.95f; break;
+        }
+        int lang=sampleTts.setLanguage(language);
+        if(lang==TextToSpeech.LANG_MISSING_DATA || lang==TextToSpeech.LANG_NOT_SUPPORTED){
+            sampleTts.setLanguage(Locale.getDefault());
+        }
+        sampleTts.setPitch(pitch);
+        sampleTts.setSpeechRate(rate);
+        sampleTts.speak(phrase,TextToSpeech.QUEUE_FLUSH,null,"unyil_sample_"+slot);
     }
 
     private void stopSample(){
@@ -895,5 +931,5 @@ public class MainActivity extends Activity {
         }
         public boolean performClick(){super.performClick();return true;}
     }
-    @Override protected void onDestroy(){stopSample();if(youtubeWebView!=null)youtubeWebView.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){stopSample();if(sampleTts!=null){sampleTts.stop();sampleTts.shutdown();sampleTts=null;}if(youtubeWebView!=null)youtubeWebView.destroy();super.onDestroy();}
 }
