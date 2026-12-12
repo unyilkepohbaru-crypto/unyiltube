@@ -12,6 +12,7 @@ import android.widget.*;
 import android.media.AudioManager;
 import android.media.audiofx.Equalizer;
 import android.media.audiofx.BassBoost;
+import android.media.audiofx.LoudnessEnhancer;
 import android.media.audiofx.Visualizer;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -28,6 +29,7 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private Equalizer eq;
     private BassBoost bassBoost;
+    private LoudnessEnhancer loudnessEnhancer;
     private Visualizer visualizer;
     private final float[] spectrumBars=new float[32];
     private final java.util.ArrayList<MountainEqView> graphViews=new java.util.ArrayList<>();
@@ -109,6 +111,7 @@ public class MainActivity extends Activity {
         try{
             eq=AudioOverlayService.getEqualizer(); range=eq.getBandLevelRange(); bands=eq.getNumberOfBands(); levels=new short[bands];
             eqOn=prefs.getBoolean("eq_on",true); powerBoostOn=prefs.getBoolean("power_boost_on",false); bassBoostOn=prefs.getBoolean("bass_boost_on",false);
+            loudnessEnhancer=AudioOverlayService.getLoudnessEnhancer();
             if(eq!=null)eq.setEnabled(eqOn);
             for(short i=0;i<bands;i++){levels[i]=(short)prefs.getInt("band_"+i,eq.getBandLevel(i)); eq.setBandLevel(i,levels[i]);}
             eqCurve=new short[EQ_POINTS]; eqPositions=new float[EQ_POINTS];
@@ -126,7 +129,7 @@ public class MainActivity extends Activity {
         }catch(Exception e){panel.addView(label("Equalizer sistem tidak tersedia pada HP ini.",13,Color.YELLOW,false));}
         addTitle("KONTROL MIXER");
         strip=null;
-        addSlider("GAIN",-12,12,0,v->{gain=v;applyGain();}," dB");
+        addSlider("GAIN",-12,6,0,v->{gain=v;applyOutputGain();}," dB");
         addSlider("SUB BASS",-12,12,0,v->applyRange(20,60,v)," dB");
         addSlider("BASS",-12,12,0,v->applyRange(60,250,v)," dB");
         addSlider("MID",-12,12,0,v->applyRange(250,4000,v)," dB");
@@ -153,7 +156,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.setMargins(0,dp(7),0,dp(7)); panel.addView(card,lp);
         card.addView(label("KONTROL EFEK AUDIO",14,WHITE,true));
         addEffectToggle(card,"EQUALIZER","eq_on",eqOn,on->{eqOn=on;applyEq();});
-        addEffectToggle(card,"POWER BOOST","power_boost_on",powerBoostOn,on->{powerBoostOn=on;applyEq();});
+        addEffectToggle(card,"POWER BOOST","power_boost_on",powerBoostOn,on->{powerBoostOn=on;applyOutputGain();});
         addEffectToggle(card,"BASS BOOST","bass_boost_on",bassBoostOn,on->{bassBoostOn=on;if(bassBoost!=null)try{bassBoost.setEnabled(on);}catch(Exception ignored){}});
     }
     private void addEffectToggle(LinearLayout parent,String title,String key,boolean initial,java.util.function.Consumer<Boolean> changed){
@@ -361,7 +364,7 @@ public class MainActivity extends Activity {
             double hz=Math.max(1,eq.getCenterFreq(i)/1000.0); double cut=0;
             if(hOn && hz<hHz) cut-=hSlope*(Math.log(hHz/hz)/Math.log(2));
             if(lOn && hz>lHz) cut-=lSlope*(Math.log(hz/lHz)/Math.log(2));
-            int v=(int)Math.round(levels[i]+(powerBoostOn?gain*100:0)+cut*100);
+            int v=(int)Math.round(levels[i]+cut*100);
             v=Math.max(range[0],Math.min(range[1],v));
             try{eq.setBandLevel(i,(short)v);}catch(Exception ignored){}
         }
@@ -380,7 +383,12 @@ public class MainActivity extends Activity {
         TextView n=label(name,10,WHITE,true);n.setGravity(Gravity.CENTER);c.addView(n,new LinearLayout.LayoutParams(-1,dp(34)));
         action.set(value);
     }
-    private void applyGain(){applyEq();}
+    private void applyGain(){applyOutputGain();}
+    private void applyOutputGain(){
+        if(loudnessEnhancer==null) loudnessEnhancer=AudioOverlayService.getLoudnessEnhancer();
+        if(loudnessEnhancer==null)return;
+        try{int gainMb=powerBoostOn?Math.max(0,Math.min(600,gain*100)):0;loudnessEnhancer.setTargetGain(gainMb);loudnessEnhancer.setEnabled(powerBoostOn&&gainMb>0);}catch(Exception ignored){}
+    }
     private void applyRange(int low,int high,int db){if(eq==null)return;for(short i=0;i<bands;i++){int hz=eq.getCenterFreq(i)/1000;if(hz>=low&&hz<high){int v=Math.max(range[0],Math.min(range[1],db*100));levels[i]=(short)v;try{eq.setBandLevel(i,(short)v);}catch(Exception ignored){}prefs.edit().putInt("band_"+i,v).apply();}}applyEq();}
     private TextView label(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setGravity(Gravity.CENTER_VERTICAL);return t;}
     private GradientDrawable round(int color,int r){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(r));d.setStroke(dp(1),Color.rgb(48,68,96));return d;}
