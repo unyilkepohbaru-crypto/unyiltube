@@ -121,6 +121,7 @@ public class MainActivity extends Activity {
                 float def=(float)(Math.log(EQ_FREQS[i]/20.0)/Math.log(1000.0));
                 eqPositions[i]=prefs.getFloat("eq_x_"+i,def);
             }
+            updateLevelsFromCurve();
             panel.addView(label("10-BAND GRAPHIC EQUALIZER",16,WHITE,true));
             panel.addView(label("Satu grafik untuk audio kiri dan kanan (L + R)",11,Color.LTGRAY,false));
             addSingleEqGraph();
