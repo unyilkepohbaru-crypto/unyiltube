@@ -77,21 +77,16 @@ public class MainActivity extends Activity {
                 if(pendingSampleSlot>=0){int slot=pendingSampleSlot;pendingSampleSlot=-1;runOnUiThread(()->playBuiltInSample(slot));}
             }
         });
-        // Layout portrait: YouTube di atas, mixer EQ di bawah. Sample Pad dihilangkan.
+        // Layout landscape tiga kolom: EQ kiri, YouTube tengah, Sample Pad kanan.
         LinearLayout root=new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
+        root.setOrientation(LinearLayout.HORIZONTAL);
         root.setPadding(dp(8),dp(7),dp(8),dp(7));
         root.setBackgroundColor(BG);
 
-        View youtube=createYouTubeSection();
-        LinearLayout.LayoutParams youtubeLp=new LinearLayout.LayoutParams(-1,0,0.62f);
-        youtubeLp.setMargins(0,dp(5),0,dp(4)); // Lebarkan YouTube mengikuti hampir seluruh area layar.
-        root.addView(youtube,youtubeLp);
-
         LinearLayout mixerColumn=new LinearLayout(this);
         mixerColumn.setOrientation(LinearLayout.VERTICAL);
-        mixerColumn.setPadding(0,0,0,0);
-        root.addView(mixerColumn,new LinearLayout.LayoutParams(-1,0,1.0f));
+        mixerColumn.setPadding(0,0,dp(7),0);
+        root.addView(mixerColumn,new LinearLayout.LayoutParams(0,-1,0.78f));
 
         LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=label("♫  UNYILAUDIO",20,WHITE,true), audio=label("",20,Color.rgb(35,220,120),true);
@@ -103,12 +98,7 @@ public class MainActivity extends Activity {
         lockButton=new Button(this); lockButton.setText("KUNCI"); lockButton.setTextSize(10); lockButton.setAllCaps(false); lockButton.setMinWidth(0); lockButton.setMinimumWidth(0);
         actionRow.addView(saveButton,new LinearLayout.LayoutParams(0,dp(38),1));
         actionRow.addView(lockButton,new LinearLayout.LayoutParams(0,dp(38),1));
-        LinearLayout.LayoutParams actionRowLp=new LinearLayout.LayoutParams(-1,dp(50));
-        actionRowLp.topMargin=dp(2);
-        actionRowLp.bottomMargin=dp(4);
-        actionRow.setBackground(round(Color.rgb(16,25,40),10));
-        actionRow.setVisibility(View.VISIBLE);
-        root.addView(actionRow,0,actionRowLp);
+        mixerColumn.addView(actionRow);
         saveButton.setOnClickListener(v->{
             boolean ok=saveAllSettings();
             Toast.makeText(this,ok?"Pengaturan berhasil disimpan permanen":"Gagal menyimpan pengaturan",Toast.LENGTH_SHORT).show();
@@ -125,6 +115,11 @@ public class MainActivity extends Activity {
         scroll.addView(panel);
         mixerColumn.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
 
+        View youtube=createYouTubeSection();
+        LinearLayout.LayoutParams youtubeLayout=new LinearLayout.LayoutParams(0,-1,2.18f);
+        youtubeLayout.setMargins(0,0,0,dp(10));
+        root.addView(youtube,youtubeLayout);
+        root.addView(createSamplePadSection(),new LinearLayout.LayoutParams(0,-1,0.68f));
         setContentView(root);
         buildMixer();
         applySettingsLock();
