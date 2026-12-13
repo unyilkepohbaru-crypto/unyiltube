@@ -116,7 +116,7 @@ public class MainActivity extends Activity {
         mixerColumn.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
 
         View youtube=createYouTubeSection();
-        LinearLayout.LayoutParams youtubeLayout=new LinearLayout.LayoutParams(0,-1,2.18f);
+        LinearLayout.LayoutParams youtubeLayout=new LinearLayout.LayoutParams(0,-1,2.55f);
         youtubeLayout.setMargins(0,0,0,dp(10));
         root.addView(youtube,youtubeLayout);
         root.addView(createSamplePadSection(),new LinearLayout.LayoutParams(0,-1,0.68f));
@@ -175,8 +175,12 @@ public class MainActivity extends Activity {
             if(v.getParent()!=null) v.getParent().requestDisallowInterceptTouchEvent(true);
             return false;
         });
-        card.addView(youtubeWebView,new LinearLayout.LayoutParams(-1,0,1f));
-        youtubeWebView.loadUrl("https://m.youtube.com/");
+        youtubeWebView.setVisibility(View.VISIBLE);
+        LinearLayout.LayoutParams webLp=new LinearLayout.LayoutParams(-1,0,1f);
+        webLp.height=0;
+        card.addView(youtubeWebView,webLp);
+        card.setGravity(Gravity.FILL);
+        youtubeWebView.loadUrl("https://www.youtube.com/");
         return card;
     }
 
