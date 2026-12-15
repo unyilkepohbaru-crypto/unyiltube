@@ -601,8 +601,16 @@ public class MainActivity extends Activity {
     private void addEffectToggle(LinearLayout parent,String title,String key,boolean initial,java.util.function.Consumer<Boolean> changed){
         LinearLayout row=new LinearLayout(this); row.setGravity(Gravity.CENTER_VERTICAL); row.setPadding(dp(4),dp(3),dp(4),dp(3));
         TextView name=label(title,12,WHITE,true); row.addView(name,new LinearLayout.LayoutParams(0,dp(42),1));
-        Switch sw=new Switch(this); sw.setText("ON"); sw.setTextColor(Color.rgb(65,230,115)); sw.setChecked(initial);
-        sw.setOnCheckedChangeListener((button,on)->{prefs.edit().putBoolean(key,on).apply();changed.accept(on);});
+        Switch sw=new Switch(this);
+        sw.setChecked(initial);
+        sw.setText(initial?"ON":"OFF");
+        sw.setTextColor(initial?Color.rgb(65,230,115):Color.rgb(255,90,90));
+        sw.setOnCheckedChangeListener((button,on)->{
+            button.setText(on?"ON":"OFF");
+            button.setTextColor(on?Color.rgb(65,230,115):Color.rgb(255,90,90));
+            prefs.edit().putBoolean(key,on).apply();
+            changed.accept(on);
+        });
         row.addView(sw); parent.addView(row);
     }
 
@@ -795,8 +803,11 @@ public class MainActivity extends Activity {
         LinearLayout head=new LinearLayout(this); head.setGravity(Gravity.CENTER_VERTICAL);
         TextView name=label(title,12,WHITE,true); head.addView(name,new LinearLayout.LayoutParams(0,dp(34),1));
         CheckBox enabled=new CheckBox(this); enabled.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.rgb(65,230,115)));
-        enabled.setText("ON"); enabled.setTextColor(Color.rgb(65,230,115));
-        boolean on=prefs.getBoolean(key+"_on",false); enabled.setChecked(on); head.addView(enabled); card.addView(head);
+        boolean on=prefs.getBoolean(key+"_on",false);
+        enabled.setChecked(on);
+        enabled.setText(on?"ON":"OFF");
+        enabled.setTextColor(on?Color.rgb(65,230,115):Color.rgb(255,90,90));
+        head.addView(enabled); card.addView(head);
         int saved=Math.max(minHz,Math.min(maxHz,prefs.getInt(key+"_hz",defaultHz)));
         TextView value=label(saved+" Hz",12,Color.rgb(65,230,220),true); card.addView(value);
         SeekBar freq=new SeekBar(this); freq.setMax(1000); freq.setProgress(freqToProgress(saved,minHz,maxHz)); card.addView(freq);
@@ -806,7 +817,12 @@ public class MainActivity extends Activity {
         ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,slopes); slope.setAdapter(adapter);
         int slopeValue=prefs.getInt(key+"_slope",12); slope.setSelection(slopeValue/6-1);
         slopeRow.addView(slope,new LinearLayout.LayoutParams(dp(150),dp(42))); card.addView(slopeRow);
-        enabled.setOnCheckedChangeListener((b,checked)->{prefs.edit().putBoolean(key+"_on",checked).apply();applyEq();});
+        enabled.setOnCheckedChangeListener((b,checked)->{
+            enabled.setText(checked?"ON":"OFF");
+            enabled.setTextColor(checked?Color.rgb(65,230,115):Color.rgb(255,90,90));
+            prefs.edit().putBoolean(key+"_on",checked).apply();
+            applyEq();
+        });
         freq.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
             public void onProgressChanged(SeekBar s,int p,boolean user){int hz=progressToFreq(p,minHz,maxHz);value.setText(hz+" Hz");if(user){prefs.edit().putInt(key+"_hz",hz).apply();applyEq();}}
             public void onStartTrackingTouch(SeekBar s){}
