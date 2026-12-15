@@ -10,6 +10,7 @@ import android.view.MotionEvent;
 import android.view.Gravity;
 import android.widget.*;
 import android.webkit.WebView;
+import android.webkit.CookieManager;
 import android.webkit.WebViewClient;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -140,33 +141,23 @@ public class MainActivity extends Activity {
         WebSettings settings=youtubeWebView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setMediaPlaybackRequiresUserGesture(false);
-        // Gunakan ukuran asli kolom tengah, jangan mengecilkan halaman agar seluruh halaman muat.
-        settings.setLoadWithOverviewMode(false);
-        settings.setUseWideViewPort(false);
+        settings.setDatabaseEnabled(true);
+        settings.setMediaPlaybackRequiresUserGesture(true);
+        settings.setLoadWithOverviewMode(true);
+        settings.setUseWideViewPort(true);
         settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
+        settings.setAllowFileAccess(false);
+        settings.setJavaScriptCanOpenWindowsAutomatically(true);
+        settings.setSupportMultipleWindows(true);
+        // Hilangkan penanda WebView dari User-Agent agar YouTube mengenali browser Android.
+        String userAgent=settings.getUserAgentString();
+        settings.setUserAgentString(userAgent.replace("; wv","").replace("Version/4.0 ",""));
+        CookieManager cookies=CookieManager.getInstance();
+        cookies.setAcceptCookie(true);
+        if(Build.VERSION.SDK_INT>=21) cookies.setAcceptThirdPartyCookies(youtubeWebView,true);
         youtubeWebView.setWebChromeClient(new WebChromeClient());
-        youtubeWebView.setWebViewClient(new WebViewClient(){
-            @Override public void onPageFinished(WebView view,String url){
-                super.onPageFinished(view,url);
-                String fitScript = "(function(){"
-                    + "var meta=document.querySelector('meta[name=viewport]');"
-                    + "if(!meta){meta=document.createElement('meta');meta.name='viewport';document.head.appendChild(meta);}"
-                    + "meta.content='width=device-width, initial-scale=1.0, maximum-scale=1.0';"
-                    + "var css='html,body{width:100%!important;max-width:100%!important;margin:0!important;padding:0!important;overflow-x:hidden!important;background:#000!important;}'+"
-                    + "'ytm-player,#player,#player-container-id,.player-container,#movie_player,.html5-video-player{width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;margin-top:30px!important;background:#000!important;}'+"
-                    + "'.html5-video-container{width:100%!important;height:auto!important;max-width:none!important;position:relative!important;}'+"
-                    + "'video{width:100%!important;height:auto!important;max-height:100%!important;aspect-ratio:auto!important;object-fit:contain!important;object-position:center center!important;position:relative!important;}'+"
-                    + "'.html5-video-container{display:flex!important;align-items:center!important;justify-content:center!important;overflow:visible!important;}'+"
-                    + "'ytm-player,#player-container-id,.player-container{position:relative!important;top:auto!important;bottom:auto!important;z-index:auto!important;}'+"
-                    + "'body,html{overflow-y:auto!important;}';"
-                    + "var style=document.getElementById('unyil-player-fit');"
-                    + "if(!style){style=document.createElement('style');style.id='unyil-player-fit';document.head.appendChild(style);}"
-                    + "style.textContent=css;"
-                    + "})();";
-                view.evaluateJavascript(fitScript,null);
-            }
-        });
+        youtubeWebView.setWebViewClient(new WebViewClient());
         youtubeWebView.setBackgroundColor(Color.BLACK);
         // Pastikan gerakan jari pada seek bar diterima WebView, bukan ditahan parent.
         youtubeWebView.setOnTouchListener((v,event)->{
@@ -178,7 +169,7 @@ public class MainActivity extends Activity {
         webLp.height=0;
         card.addView(youtubeWebView,webLp);
         card.setGravity(Gravity.FILL);
-        youtubeWebView.loadUrl("https://www.youtube.com/");
+        youtubeWebView.loadUrl("https://m.youtube.com/");
         return card;
     }
 
