@@ -451,12 +451,19 @@ public class MainActivity extends Activity {
 
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
         TextView brand=label("UNYIL  •  AUDIO POWER",13,Color.WHITE,true);
-        top.addView(brand,new LinearLayout.LayoutParams(0,dp(32),1));
-        TextView power=label("",12,Color.rgb(65,240,100),true);top.addView(power);
+        top.addView(brand,new LinearLayout.LayoutParams(0,dp(40),1));
         masterPowerOn=prefs.getBoolean("master_power_on",true);
-        updateMasterPowerLabel(power);
-        power.setPadding(dp(12),0,dp(5),0);
-        power.setOnClickListener(v->{masterPowerOn=!masterPowerOn;prefs.edit().putBoolean("master_power_on",masterPowerOn).commit();updateMasterPowerLabel(power);applyMasterPower();Toast.makeText(this,masterPowerOn?"AUDIO POWER ON":"AUDIO POWER OFF",Toast.LENGTH_SHORT).show();});
+        Switch power=new Switch(this);
+        power.setTextOn("ON"); power.setTextOff("OFF"); power.setShowText(true);
+        power.setChecked(masterPowerOn);
+        power.setTextColor(Color.WHITE);
+        top.addView(power,new LinearLayout.LayoutParams(-2,dp(40)));
+        power.setOnCheckedChangeListener((buttonView,isChecked)->{
+            masterPowerOn=isChecked;
+            prefs.edit().putBoolean("master_power_on",masterPowerOn).commit();
+            applyMasterPower();
+            Toast.makeText(this,masterPowerOn?"AUDIO POWER ON":"AUDIO POWER OFF",Toast.LENGTH_SHORT).show();
+        });
         shell.addView(top);
 
         WaveStrip wave=new WaveStrip();
