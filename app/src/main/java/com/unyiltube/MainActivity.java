@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
     private float[] eqPositions;
     private short bands;
     private int gain=3;
-    private boolean eqOn=true, powerBoostOn=false, bassBoostOn=false;
+    private boolean eqOn=true, powerBoostOn=false, bassBoostOn=false, masterPowerOn=true;
     private final int[] rgb={Color.rgb(255,55,95),Color.rgb(255,145,35),Color.rgb(255,220,45),Color.rgb(65,230,115),Color.rgb(35,205,255),Color.rgb(65,115,255),Color.rgb(180,75,255),Color.rgb(255,65,190)};
 
     @Override protected void onCreate(Bundle state){
@@ -395,9 +395,9 @@ public class MainActivity extends Activity {
         panel.removeAllViews();
         try{
             eq=AudioOverlayService.getEqualizer(); range=eq.getBandLevelRange(); bands=eq.getNumberOfBands(); levels=new short[bands];
-            eqOn=prefs.getBoolean("eq_on",true); powerBoostOn=prefs.getBoolean("power_boost_on",true); bassBoostOn=prefs.getBoolean("bass_boost_on",false);
+            masterPowerOn=prefs.getBoolean("master_power_on",true); eqOn=prefs.getBoolean("eq_on",true); powerBoostOn=prefs.getBoolean("power_boost_on",true); bassBoostOn=prefs.getBoolean("bass_boost_on",false);
             loudnessEnhancer=AudioOverlayService.getLoudnessEnhancer();
-            if(eq!=null)eq.setEnabled(eqOn);
+            if(eq!=null)eq.setEnabled(eqOn&&masterPowerOn);
             for(short i=0;i<bands;i++){levels[i]=(short)prefs.getInt("band_"+i,eq.getBandLevel(i)); eq.setBandLevel(i,levels[i]);}
             eqCurve=new short[EQ_POINTS]; eqPositions=new float[EQ_POINTS];
             for(int i=0;i<EQ_POINTS;i++){
@@ -452,7 +452,11 @@ public class MainActivity extends Activity {
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
         TextView brand=label("UNYIL  •  AUDIO POWER",13,Color.WHITE,true);
         top.addView(brand,new LinearLayout.LayoutParams(0,dp(32),1));
-        TextView power=label("● ON",12,Color.rgb(65,240,100),true);top.addView(power);
+        TextView power=label("",12,Color.rgb(65,240,100),true);top.addView(power);
+        masterPowerOn=prefs.getBoolean("master_power_on",true);
+        updateMasterPowerLabel(power);
+        power.setPadding(dp(12),0,dp(5),0);
+        power.setOnClickListener(v->{masterPowerOn=!masterPowerOn;prefs.edit().putBoolean("master_power_on",masterPowerOn).commit();updateMasterPowerLabel(power);applyMasterPower();Toast.makeText(this,masterPowerOn?"AUDIO POWER ON":"AUDIO POWER OFF",Toast.LENGTH_SHORT).show();});
         shell.addView(top);
 
         WaveStrip wave=new WaveStrip();
@@ -491,6 +495,19 @@ public class MainActivity extends Activity {
         hint.setGravity(Gravity.CENTER);hint.setPadding(0,dp(7),0,0);shell.addView(hint);
     }
 
+
+    private void updateMasterPowerLabel(TextView power){
+        power.setText(masterPowerOn?"● ON":"● OFF");
+        power.setTextColor(masterPowerOn?Color.rgb(65,240,100):Color.rgb(255,85,85));
+    }
+    private void applyMasterPower(){
+        try{if(eq!=null)eq.setEnabled(masterPowerOn&&eqOn);}catch(Exception ignored){}
+        try{if(bassBoost==null)bassBoost=AudioOverlayService.getBassBoost();if(bassBoost!=null)bassBoost.setEnabled(masterPowerOn&&bassBoostOn);}catch(Exception ignored){}
+        try{if(reverb==null)reverb=AudioOverlayService.getReverb();if(reverb!=null)reverb.setEnabled(masterPowerOn&&reverbOn);}catch(Exception ignored){}
+        if(loudnessEnhancer==null)loudnessEnhancer=AudioOverlayService.getLoudnessEnhancer();
+        applyOutputGain();
+        try{AudioOverlayService.getVirtualizer().setEnabled(masterPowerOn&&prefs.getBoolean("virtualizer_on",false));}catch(Exception ignored){}
+    }
 
     private void addConsoleKnob(LinearLayout parent,String name,int min,int max,int initial,int color,java.util.function.IntConsumer action){
         LinearLayout slot=new LinearLayout(this);slot.setOrientation(1);slot.setGravity(Gravity.CENTER);
@@ -579,13 +596,13 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(7),0,dp(7));panel.addView(card,lp);
         card.addView(label("EFEK REVERB",14,WHITE,true));
         reverb=AudioOverlayService.getReverb();reverbOn=prefs.getBoolean("reverb_on",false);
-        addEffectToggle(card,"REVERB","reverb_on",reverbOn,on->{reverbOn=on;try{if(reverb!=null)reverb.setEnabled(on);}catch(Exception ignored){}});
+        addEffectToggle(card,"REVERB","reverb_on",reverbOn,on->{reverbOn=on;try{if(reverb!=null)reverb.setEnabled(masterPowerOn&&on);}catch(Exception ignored){}});
         Spinner rv=new Spinner(this);String[] names={"No Reverb","Small Room","Medium Room","Large Room","Medium Hall","Large Hall","Plate"};
         short[] vals={PresetReverb.PRESET_NONE,PresetReverb.PRESET_SMALLROOM,PresetReverb.PRESET_MEDIUMROOM,PresetReverb.PRESET_LARGEROOM,PresetReverb.PRESET_MEDIUMHALL,PresetReverb.PRESET_LARGEHALL,PresetReverb.PRESET_PLATE};
         rv.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,names));
         int saved=prefs.getInt("reverb_preset",0),idx=0;for(int i=0;i<vals.length;i++)if(vals[i]==saved)idx=i;rv.setSelection(idx);card.addView(rv);
         rv.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
-          public void onItemSelected(android.widget.AdapterView<?> a,View v,int pos,long id){try{if(reverb!=null){reverb.setPreset(vals[pos]);reverb.setEnabled(reverbOn);}}catch(Exception ignored){}prefs.edit().putInt("reverb_preset",vals[pos]).apply();}
+          public void onItemSelected(android.widget.AdapterView<?> a,View v,int pos,long id){try{if(reverb!=null){reverb.setPreset(vals[pos]);reverb.setEnabled(masterPowerOn&&reverbOn);}}catch(Exception ignored){}prefs.edit().putInt("reverb_preset",vals[pos]).apply();}
           public void onNothingSelected(android.widget.AdapterView<?> a){}
         });
     }
@@ -596,7 +613,7 @@ public class MainActivity extends Activity {
         card.addView(label("KONTROL EFEK AUDIO",14,WHITE,true));
         addEffectToggle(card,"EQUALIZER","eq_on",eqOn,on->{eqOn=on;applyEq();});
         addEffectToggle(card,"POWER BOOST","power_boost_on",powerBoostOn,on->{powerBoostOn=on;applyOutputGain();});
-        addEffectToggle(card,"BASS BOOST","bass_boost_on",bassBoostOn,on->{bassBoostOn=on;if(bassBoost!=null)try{bassBoost.setEnabled(on);}catch(Exception ignored){}});
+        addEffectToggle(card,"BASS BOOST","bass_boost_on",bassBoostOn,on->{bassBoostOn=on;if(bassBoost!=null)try{bassBoost.setEnabled(masterPowerOn&&on);}catch(Exception ignored){}});
     }
     private void addEffectToggle(LinearLayout parent,String title,String key,boolean initial,java.util.function.Consumer<Boolean> changed){
         LinearLayout row=new LinearLayout(this); row.setGravity(Gravity.CENTER_VERTICAL); row.setPadding(dp(4),dp(3),dp(4),dp(3));
@@ -837,7 +854,7 @@ public class MainActivity extends Activity {
     private int progressToFreq(int p,int min,int max){return (int)Math.round(min*Math.pow((double)max/min,p/1000.0));}
     private void applyEq(){
         if(eq==null||levels==null)return;
-        try{eq.setEnabled(eqOn);}catch(Exception ignored){}
+        try{eq.setEnabled(eqOn&&masterPowerOn);}catch(Exception ignored){}
         boolean hOn=prefs.getBoolean("hpf_on",false), lOn=prefs.getBoolean("lpf_on",false);
         int hHz=prefs.getInt("hpf_hz",80), lHz=prefs.getInt("lpf_hz",18000);
         int hSlope=prefs.getInt("hpf_slope",12), lSlope=prefs.getInt("lpf_slope",12);
@@ -985,7 +1002,7 @@ public class MainActivity extends Activity {
             }
             int gainMb=powerBoostOn?Math.max(-1200,Math.min(1200,gain*100+linkedGainMb)):0;
             loudnessEnhancer.setTargetGain(gainMb);
-            loudnessEnhancer.setEnabled(powerBoostOn&&gainMb!=0);
+            loudnessEnhancer.setEnabled(masterPowerOn&&powerBoostOn&&gainMb!=0);
         }catch(Exception ignored){}
     }
     private void applyRange(int low,int high,int db){int safeDb=Math.max(-12,Math.min(12,db));String controlKey=null;if(low==20&&high==60)controlKey="control_sub_bass";else if(low==60&&high==250)controlKey="control_bass";else if(low==250&&high==4000)controlKey="control_mid";else if(low==4000&&high==20000)controlKey="control_treble";android.content.SharedPreferences.Editor save=prefs.edit();if(controlKey!=null){save.putInt(controlKey,safeDb);if(controlKey.equals("control_treble"))save.putInt("control_high",safeDb);}if(eq!=null){for(short i=0;i<bands;i++){int hz=eq.getCenterFreq(i)/1000;if(hz>=low&&hz<high){int v=Math.max(range[0],Math.min(range[1],safeDb*100));levels[i]=(short)v;try{eq.setBandLevel(i,(short)v);}catch(Exception ignored){}save.putInt("band_"+i,v);}}applyEq();}save.commit();}
