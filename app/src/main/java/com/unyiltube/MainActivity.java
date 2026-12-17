@@ -78,19 +78,22 @@ public class MainActivity extends Activity {
                 if(pendingSampleSlot>=0){int slot=pendingSampleSlot;pendingSampleSlot=-1;runOnUiThread(()->playBuiltInSample(slot));}
             }
         });
-        // Layout portrait: YouTube di bagian atas, seluruh kontrol mixer di bawah.
+        // Portrait: YouTube memenuhi layar. Mixer tetap dibuat dan ditampilkan saat landscape.
+        boolean portrait=getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_PORTRAIT;
         LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(8),dp(7),dp(8),dp(7));
+        root.setPadding(portrait?0:dp(8),portrait?0:dp(7),portrait?0:dp(8),portrait?0:dp(7));
         root.setBackgroundColor(BG);
 
         View youtube=createYouTubeSection();
-        root.addView(youtube,new LinearLayout.LayoutParams(-1,0,0.56f));
+        if(portrait) root.addView(youtube,new LinearLayout.LayoutParams(-1,0,1f));
+        else root.addView(youtube,new LinearLayout.LayoutParams(-1,0,0.56f));
 
         LinearLayout mixerColumn=new LinearLayout(this);
         mixerColumn.setOrientation(LinearLayout.VERTICAL);
         mixerColumn.setPadding(0,dp(5),0,0);
-        root.addView(mixerColumn,new LinearLayout.LayoutParams(-1,0,0.44f));
+        if(portrait) mixerColumn.setVisibility(View.GONE);
+        root.addView(mixerColumn,new LinearLayout.LayoutParams(-1,0,portrait?0f:0.44f));
 
         LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=label("♫  UNYILAUDIO",20,WHITE,true), audio=label("",20,Color.rgb(35,220,120),true);
@@ -130,12 +133,15 @@ public class MainActivity extends Activity {
     private View createYouTubeSection(){
         LinearLayout card=new LinearLayout(this);
         card.setOrientation(1);
-        card.setPadding(dp(8),dp(7),dp(8),dp(8));
-        card.setBackground(round(Color.rgb(16,25,40),15));
-        LinearLayout.LayoutParams cardLp=new LinearLayout.LayoutParams(-1,-2);
-        cardLp.setMargins(0,dp(7),0,dp(8));
-        TextView heading=label("▶  YOUTUBE",15,Color.WHITE,true);
-        card.addView(heading,new LinearLayout.LayoutParams(-1,dp(28)));
+        boolean portrait=getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_PORTRAIT;
+        card.setPadding(portrait?0:dp(8),portrait?0:dp(7),portrait?0:dp(8),portrait?0:dp(8));
+        card.setBackgroundColor(Color.BLACK);
+        LinearLayout.LayoutParams cardLp=new LinearLayout.LayoutParams(-1,-1);
+        if(!portrait){
+            cardLp.setMargins(0,dp(7),0,dp(8));
+            TextView heading=label("▶  YOUTUBE",15,Color.WHITE,true);
+            card.addView(heading,new LinearLayout.LayoutParams(-1,dp(28)));
+        }
 
         youtubeWebView=new WebView(this);
         WebSettings settings=youtubeWebView.getSettings();
