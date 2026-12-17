@@ -86,13 +86,13 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(BG);
 
         View youtube=createYouTubeSection();
-        if(portrait) root.addView(youtube,new LinearLayout.LayoutParams(-1,0,0.50f));
-        else root.addView(youtube,new LinearLayout.LayoutParams(-1,0,0.56f));
+        root.addView(youtube,new LinearLayout.LayoutParams(-1,0,portrait?0.50f:1f));
 
         LinearLayout mixerColumn=new LinearLayout(this);
         mixerColumn.setOrientation(LinearLayout.VERTICAL);
         mixerColumn.setPadding(0,dp(5),0,0);
-        root.addView(mixerColumn,new LinearLayout.LayoutParams(-1,0,portrait?0.50f:0.44f));
+        if(!portrait) mixerColumn.setVisibility(View.GONE);
+        root.addView(mixerColumn,new LinearLayout.LayoutParams(-1,0,portrait?0.50f:0f));
 
         LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=label("♫  UNYILAUDIO",20,WHITE,true), audio=label("",20,Color.rgb(35,220,120),true);
