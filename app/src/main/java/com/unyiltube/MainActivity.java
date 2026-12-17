@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
                 if(pendingSampleSlot>=0){int slot=pendingSampleSlot;pendingSampleSlot=-1;runOnUiThread(()->playBuiltInSample(slot));}
             }
         });
-        // Portrait: YouTube memenuhi layar. Mixer tetap dibuat dan ditampilkan saat landscape.
+        // Portrait: YouTube lebih pendek agar mixer dan equalizer tetap terlihat di bawah.
         boolean portrait=getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_PORTRAIT;
         LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -86,14 +86,13 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(BG);
 
         View youtube=createYouTubeSection();
-        if(portrait) root.addView(youtube,new LinearLayout.LayoutParams(-1,0,1f));
+        if(portrait) root.addView(youtube,new LinearLayout.LayoutParams(-1,0,0.38f));
         else root.addView(youtube,new LinearLayout.LayoutParams(-1,0,0.56f));
 
         LinearLayout mixerColumn=new LinearLayout(this);
         mixerColumn.setOrientation(LinearLayout.VERTICAL);
         mixerColumn.setPadding(0,dp(5),0,0);
-        if(portrait) mixerColumn.setVisibility(View.GONE);
-        root.addView(mixerColumn,new LinearLayout.LayoutParams(-1,0,portrait?0f:0.44f));
+        root.addView(mixerColumn,new LinearLayout.LayoutParams(-1,0,portrait?0.62f:0.44f));
 
         LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=label("♫  UNYILAUDIO",20,WHITE,true), audio=label("",20,Color.rgb(35,220,120),true);
