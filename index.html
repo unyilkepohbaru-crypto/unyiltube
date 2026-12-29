@@ -61,6 +61,7 @@ footer{text-align:center;color:#688477;font-size:11px;padding:4px}
 </div><footer>UNYIL AUDIO WEB • Pemrosesan lokal di browser • Pengaturan tidak dikirim ke server</footer>
 </main>
 <script>
+const $=id=>document.getElementById(id);
 
 function getYouTubeId(raw){
  try{
@@ -102,7 +103,6 @@ const freqs=[20,22,25,28,31,35,40,45,50,56,63,71,80,90,100,112,125,140,160,180,2
 const bandsEl=document.getElementById('bands'),filters=[];
 freqs.forEach((f,i)=>{const wrap=document.createElement('div');wrap.className='band';const label=f>=1000?(f/1000)+'k':f;wrap.innerHTML='<b>'+label+'</b><input aria-label="EQ '+f+' Hz" type="range" min="-12" max="12" step=".5" value="0"><output>0</output>';const input=wrap.querySelector('input'),out=wrap.querySelector('output');input.addEventListener('input',()=>{out.textContent=Number(input.value).toFixed(1);if(filters[i])filters[i].gain.value=Number(input.value)});bandsEl.append(wrap);});
 let ctx,source,pre,comp,low,high,master,analyser,active=false,raf=0;
-const $=id=>document.getElementById(id);
 function setup(){if(ctx)return;ctx=new(window.AudioContext||window.webkitAudioContext)();source=ctx.createMediaElementSource($('player'));pre=ctx.createGain();comp=ctx.createDynamicsCompressor();low=ctx.createBiquadFilter();low.type='highpass';high=ctx.createBiquadFilter();high.type='lowpass';master=ctx.createGain();analyser=ctx.createAnalyser();analyser.fftSize=256;freqs.forEach((f,i)=>{const node=ctx.createBiquadFilter();node.type='peaking';node.frequency.value=f;node.Q.value=1.15;filters.push(node)});let chain=[source,pre,low,...filters,high,comp,master,analyser,ctx.destination];chain.slice(1).forEach((n,i)=>chain[i].connect(n));}
 function update(){if(!ctx)return;const on=active;pre.gain.value=on?Math.pow(10,Number($('preamp').value)/20):1;low.frequency.value=on?Number($('highpass').value):20;high.frequency.value=on?Number($('lowpass').value):20000;comp.threshold.value=-18;comp.ratio.value=on?1+Number($('compress').value)*9:1;master.gain.value=Number($('volume').value);filters.forEach((f,i)=>f.gain.value=on?Number(bandsEl.children[i].querySelector('input').value):0);}
 function meter(){if(!analyser)return;const data=new Uint8Array(analyser.frequencyBinCount);analyser.getByteFrequencyData(data);let avg=data.reduce((a,b)=>a+b,0)/data.length;let v=Math.min(100,avg/150*100);$('meterL').style.height=v+'%';$('meterR').style.height=Math.max(4,v*.94)+'%';raf=requestAnimationFrame(meter)}
