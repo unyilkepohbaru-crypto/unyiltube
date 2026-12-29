@@ -44,7 +44,7 @@ footer{text-align:center;color:#688477;font-size:11px;padding:4px}
 <div class="ytbox">
  <div class="yt-topbar">
   <button class="btn" id="ytBack">← KEMBALI</button>
-  <button class="btn" id="ytHome">HOME</button>
+  <button class="btn" id="ytHome">BUKA YOUTUBE</button>
   <div class="yt-search"><input class="ytinput" id="youtubeUrl" type="text" placeholder="Cari lagu atau tempel link YouTube"><button class="btn primary" id="loadYoutube">CARI</button></div>
  </div>
  <div class="yt-actions"><button class="btn" id="playYoutube">▶ PUTAR</button><button class="btn" id="pauseYoutube">Ⅱ JEDA</button></div>
@@ -98,7 +98,7 @@ $('youtubeUrl').addEventListener('keydown',e=>{if(e.key==='Enter')loadYouTube()}
 $('playYoutube').addEventListener('click',()=>youtubeCommand('playVideo'));
 $('pauseYoutube').addEventListener('click',()=>youtubeCommand('pauseVideo'));
 $('ytBack').addEventListener('click',()=>{history.length>1?history.back():$('ytStatus').textContent='Gunakan HOME untuk kembali ke pemutar.'});
-$('ytHome').addEventListener('click',()=>{$('youtubeUrl').value='';$('youtubeFrame').innerHTML='<div style="height:100%;display:grid;place-items:center;color:#91aa9d">UNYIL AUDIO • PILIH VIDEO YOUTUBE</div>';$('ytStatus').textContent='Beranda YouTube siap. Cari lagu atau tempel link.'});
+$('ytHome').addEventListener('click',()=>{window.open('https://www.youtube.com/','_blank');$('ytStatus').textContent='YouTube dibuka di tab baru.'});
 const freqs=[20,22,25,28,31,35,40,45,50,56,63,71,80,90,100,112,125,140,160,180,200,224,250,280,315,355,400,450,500,560,630,710];
 const bandsEl=document.getElementById('bands'),filters=[];
 freqs.forEach((f,i)=>{const wrap=document.createElement('div');wrap.className='band';const label=f>=1000?(f/1000)+'k':f;wrap.innerHTML='<b>'+label+'</b><input aria-label="EQ '+f+' Hz" type="range" min="-12" max="12" step=".5" value="0"><output>0</output>';const input=wrap.querySelector('input'),out=wrap.querySelector('output');input.addEventListener('input',()=>{out.textContent=Number(input.value).toFixed(1);if(filters[i])filters[i].gain.value=Number(input.value)});bandsEl.append(wrap);});
