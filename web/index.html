@@ -40,6 +40,11 @@ footer{text-align:center;color:#688477;font-size:11px;padding:4px}
 <section class="panel transport"><div><div class="track"><label class="filelabel" for="audioFile">＋ PILIH FILE AUDIO</label><input id="audioFile" type="file" accept="audio/*"><button class="btn primary" id="power">EFEK: OFF</button><button class="btn" id="reset">RESET EQ</button><select id="preset"><option value="flat">Flat / Normal</option><option value="bass">Bass Boost</option><option value="vocal">Vocal</option><option value="treble">Treble Boost</option><option value="loud">Loudness</option></select></div><p class="hint" id="filename">Pilih file musik dari komputer untuk mulai memproses audio.</p></div><div><div class="meters"><div class="meterbox"><div><div class="meter"><div class="fill" id="meterL"></div></div><div class="meterlabel">L</div></div><div><div class="meter"><div class="fill" id="meterR"></div></div><div class="meterlabel">R</div></div></div></div></section>
 
 <section class="panel">
+<div class="eqhead"><h2>VISUALIZER • DOT MATRIX</h2><span class="hint">AUDIO REACTIVE</span></div>
+<canvas id="visualizer" style="display:block;width:100%;height:150px;background:linear-gradient(180deg,#06110d,#0b2118);border:1px solid #254438;border-radius:10px"></canvas>
+<p class="hint" style="margin:8px 2px 0">Titik-titik bergerak mengikuti irama audio yang diputar dari file komputer.</p>
+</section>
+<section class="panel">
 <div class="eqhead"><h2>YOUTUBE MUSIC</h2><span class="hint">HOME • SEARCH • PLAYER</span></div>
 <div class="ytbox">
  <div class="yt-topbar">
@@ -105,7 +110,27 @@ freqs.forEach((f,i)=>{const wrap=document.createElement('div');wrap.className='b
 let ctx,source,pre,comp,low,high,master,analyser,active=false,raf=0;
 function setup(){if(ctx)return;ctx=new(window.AudioContext||window.webkitAudioContext)();source=ctx.createMediaElementSource($('player'));pre=ctx.createGain();comp=ctx.createDynamicsCompressor();low=ctx.createBiquadFilter();low.type='highpass';high=ctx.createBiquadFilter();high.type='lowpass';master=ctx.createGain();analyser=ctx.createAnalyser();analyser.fftSize=256;freqs.forEach((f,i)=>{const node=ctx.createBiquadFilter();node.type='peaking';node.frequency.value=f;node.Q.value=1.15;filters.push(node)});let chain=[source,pre,low,...filters,high,comp,master,analyser,ctx.destination];chain.slice(1).forEach((n,i)=>chain[i].connect(n));}
 function update(){if(!ctx)return;const on=active;pre.gain.value=on?Math.pow(10,Number($('preamp').value)/20):1;low.frequency.value=on?Number($('highpass').value):20;high.frequency.value=on?Number($('lowpass').value):20000;comp.threshold.value=-18;comp.ratio.value=on?1+Number($('compress').value)*9:1;master.gain.value=Number($('volume').value);filters.forEach((f,i)=>f.gain.value=on?Number(bandsEl.children[i].querySelector('input').value):0);}
-function meter(){if(!analyser)return;const data=new Uint8Array(analyser.frequencyBinCount);analyser.getByteFrequencyData(data);let avg=data.reduce((a,b)=>a+b,0)/data.length;let v=Math.min(100,avg/150*100);$('meterL').style.height=v+'%';$('meterR').style.height=Math.max(4,v*.94)+'%';raf=requestAnimationFrame(meter)}
+function drawVisualizer(data){
+ const canvas=$('visualizer');if(!canvas)return;
+ const rect=canvas.getBoundingClientRect();const dpr=window.devicePixelRatio||1;
+ const w=Math.max(1,Math.floor(rect.width*dpr)),h=Math.max(1,Math.floor(rect.height*dpr));
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+ const g=canvas.getContext('2d');g.clearRect(0,0,w,h);
+ const cols=48,rows=8,gapX=w/(cols+1),gapY=h/(rows+1),step=Math.max(1,Math.floor(data.length/cols));
+ for(let x=0;x<cols;x++){
+  const value=data?data[Math.min(data.length-1,x*step)]/255:0;
+  const lit=Math.round(value*rows);
+  for(let y=0;y<rows;y++){
+   const active=y>=rows-lit;
+   const pulse=active?1:0.18;
+   const radius=(1.7+value*2.1)*dpr;
+   g.beginPath();g.arc((x+1)*gapX,h-(y+1)*gapY,radius,0,Math.PI*2);
+   g.fillStyle=active?(x%3===0?'rgba(72,217,209,.95)':'rgba(57,229,140,.95)'):'rgba(75,125,101,.22)';
+   g.globalAlpha=pulse;g.fill();g.globalAlpha=1;
+  }
+ }
+}
+function meter(){if(!analyser)return;const data=new Uint8Array(analyser.frequencyBinCount);analyser.getByteFrequencyData(data);let avg=data.reduce((a,b)=>a+b,0)/data.length;let v=Math.min(100,avg/150*100);$('meterL').style.height=v+'%';$('meterR').style.height=Math.max(4,v*.94)+'%';drawVisualizer(data);raf=requestAnimationFrame(meter)}
 $('audioFile').addEventListener('change',e=>{const file=e.target.files[0];if(!file)return;const player=$('player');player.src=URL.createObjectURL(file);$('filename').textContent=file.name;$('status').textContent='● FILE SIAP';setup();ctx.resume();});
 $('player').addEventListener('play',()=>{setup();ctx.resume();if(!raf)meter();$('status').textContent='● AUDIO DIPUTAR'});
 $('player').addEventListener('pause',()=>{$('status').textContent='● DIJEDA'});
