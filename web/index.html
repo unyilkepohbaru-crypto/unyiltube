@@ -47,3 +47,4 @@ $('power').onclick=()=>{active=!active;$('power').textContent='EFEK: '+(active?'
 $('reset').onclick=()=>{[...bandsEl.querySelectorAll('input')].forEach(i=>{i.value=0;i.dispatchEvent(new Event('input'))});$('preamp').value=0;$('preamp').dispatchEvent(new Event('input'));$('preset').value='flat'};
 $('preset').onchange=()=>{const maps={flat:()=>0,bass:(f)=>f<160?5:f<400?2:0,vocal:f=>f>=400&&f<=4000?3:0,treble:f=>f>4000?5:0,loud:f=>f<100?4:f>5000?3:0};const fn=maps[$('preset').value];[...bandsEl.children].forEach((el,i)=>{let input=el.querySelector('input');input.value=fn(freqs[i]);input.dispatchEvent(new Event('input'))});update()};
 </script></body></html>
+<!-- deploy refresh 2026-12-29 -->
