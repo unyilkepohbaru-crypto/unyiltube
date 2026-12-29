@@ -66,77 +66,27 @@ footer{text-align:center;color:#688477;font-size:11px;padding:4px}
 </div><footer>UNYIL AUDIO WEB • Pemrosesan lokal di browser • Pengaturan tidak dikirim ke server</footer>
 </main>
 <script>
-const $=id=>document.getElementById(id);
-
-function getYouTubeId(raw){
- try{
-  const value=raw.trim();
-  if(/^[a-zA-Z0-9_-]{11}$/.test(value)) return value;
-  const u=new URL(value);
-  if(u.hostname==='youtu.be') return u.pathname.split('/').filter(Boolean)[0]||null;
-  if(u.hostname!=='youtube.com'&&!u.hostname.endsWith('.youtube.com')) return null;
-  if(u.pathname==='/watch') return u.searchParams.get('v');
-  const parts=u.pathname.split('/').filter(Boolean);
-  if(['embed','shorts','live'].includes(parts[0])) return parts[1]||null;
-  return null;
- }catch(e){return null}
-}
-function loadYouTube(){
- const raw=$('youtubeUrl').value.trim();
- const id=getYouTubeId(raw);
- if(id&&/^[a-zA-Z0-9_-]{11}$/.test(id)){
-  const src='https://www.youtube-nocookie.com/embed/'+id+'?enablejsapi=1&playsinline=1&rel=0';
-  $('youtubeFrame').innerHTML='<iframe title="YouTube player" src="'+src+'" allow="autoplay; encrypted-media; picture-in-picture; web-share" allowfullscreen></iframe>';
-  $('ytStatus').textContent='Video berhasil dimuat. Tekan PUTAR pada player.';
- }else if(raw){
-  window.open('https://www.youtube.com/results?search_query='+encodeURIComponent(raw),'_blank','noopener');
-  $('ytStatus').textContent='Hasil pencarian dibuka di tab baru. Pilih video, salin link, lalu tempel di kolom ini untuk memutarnya di sini.';
- }else{$('ytStatus').textContent='Masukkan judul lagu atau link YouTube.'}
-}
-function youtubeCommand(command){
- const frame=$('youtubeFrame').querySelector('iframe');
- if(!frame){$('ytStatus').textContent='Muat video YouTube terlebih dahulu.';return}
- frame.contentWindow.postMessage(JSON.stringify({event:'command',func:command,args:[]}), '*');
-}
-$('loadYoutube').addEventListener('click',loadYouTube);
-$('youtubeUrl').addEventListener('keydown',e=>{if(e.key==='Enter')loadYouTube()});
-$('playYoutube').addEventListener('click',()=>youtubeCommand('playVideo'));
-$('pauseYoutube').addEventListener('click',()=>youtubeCommand('pauseVideo'));
-$('ytBack').addEventListener('click',()=>{history.length>1?history.back():$('ytStatus').textContent='Gunakan HOME untuk kembali ke pemutar.'});
-$('ytHome').addEventListener('click',()=>{window.open('https://www.youtube.com/','_blank');$('ytStatus').textContent='YouTube dibuka di tab baru.'});
-const freqs=[20,22,25,28,31,35,40,45,50,56,63,71,80,90,100,112,125,140,160,180,200,224,250,280,315,355,400,450,500,560,630,710];
-const bandsEl=document.getElementById('bands'),filters=[];
-freqs.forEach((f,i)=>{const wrap=document.createElement('div');wrap.className='band';const label=f>=1000?(f/1000)+'k':f;wrap.innerHTML='<b>'+label+'</b><input aria-label="EQ '+f+' Hz" type="range" min="-12" max="12" step=".5" value="0"><output>0</output>';const input=wrap.querySelector('input'),out=wrap.querySelector('output');input.addEventListener('input',()=>{out.textContent=Number(input.value).toFixed(1);if(filters[i])filters[i].gain.value=Number(input.value)});bandsEl.append(wrap);});
-let ctx,source,pre,comp,low,high,master,analyser,active=false,raf=0;
-function setup(){if(ctx)return;ctx=new(window.AudioContext||window.webkitAudioContext)();source=ctx.createMediaElementSource($('player'));pre=ctx.createGain();comp=ctx.createDynamicsCompressor();low=ctx.createBiquadFilter();low.type='highpass';high=ctx.createBiquadFilter();high.type='lowpass';master=ctx.createGain();analyser=ctx.createAnalyser();analyser.fftSize=256;freqs.forEach((f,i)=>{const node=ctx.createBiquadFilter();node.type='peaking';node.frequency.value=f;node.Q.value=1.15;filters.push(node)});let chain=[source,pre,low,...filters,high,comp,master,analyser,ctx.destination];chain.slice(1).forEach((n,i)=>chain[i].connect(n));}
-function update(){if(!ctx)return;const on=active;pre.gain.value=on?Math.pow(10,Number($('preamp').value)/20):1;low.frequency.value=on?Number($('highpass').value):20;high.frequency.value=on?Number($('lowpass').value):20000;comp.threshold.value=-18;comp.ratio.value=on?1+Number($('compress').value)*9:1;master.gain.value=Number($('volume').value);filters.forEach((f,i)=>f.gain.value=on?Number(bandsEl.children[i].querySelector('input').value):0);}
-function drawVisualizer(data){
- const canvas=$('visualizer');if(!canvas)return;
- const rect=canvas.getBoundingClientRect();const dpr=window.devicePixelRatio||1;
- const w=Math.max(1,Math.floor(rect.width*dpr)),h=Math.max(1,Math.floor(rect.height*dpr));
- if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
- const g=canvas.getContext('2d');g.clearRect(0,0,w,h);
- const cols=48,rows=8,gapX=w/(cols+1),gapY=h/(rows+1),step=Math.max(1,Math.floor(data.length/cols));
- for(let x=0;x<cols;x++){
-  const value=data?data[Math.min(data.length-1,x*step)]/255:0;
-  const lit=Math.round(value*rows);
-  for(let y=0;y<rows;y++){
-   const active=y>=rows-lit;
-   const pulse=active?1:0.18;
-   const radius=(1.7+value*2.1)*dpr;
-   g.beginPath();g.arc((x+1)*gapX,h-(y+1)*gapY,radius,0,Math.PI*2);
-   g.fillStyle=active?(x%3===0?'rgba(72,217,209,.95)':'rgba(57,229,140,.95)'):'rgba(75,125,101,.22)';
-   g.globalAlpha=pulse;g.fill();g.globalAlpha=1;
-  }
- }
-}
-function meter(){if(!analyser)return;const data=new Uint8Array(analyser.frequencyBinCount);analyser.getByteFrequencyData(data);let avg=data.reduce((a,b)=>a+b,0)/data.length;let v=Math.min(100,avg/150*100);$('meterL').style.height=v+'%';$('meterR').style.height=Math.max(4,v*.94)+'%';drawVisualizer(data);raf=requestAnimationFrame(meter)}
-$('audioFile').addEventListener('change',e=>{const file=e.target.files[0];if(!file)return;const player=$('player');player.src=URL.createObjectURL(file);$('filename').textContent=file.name;$('status').textContent='● FILE SIAP';setup();ctx.resume();});
-$('player').addEventListener('play',()=>{setup();ctx.resume();if(!raf)meter();$('status').textContent='● AUDIO DIPUTAR'});
-$('player').addEventListener('pause',()=>{$('status').textContent='● DIJEDA'});
-$('power').onclick=()=>{active=!active;$('power').textContent='EFEK: '+(active?'ON':'OFF');$('power').classList.toggle('active',active);setup();update()};
-['volume','preamp','compress','lowpass','highpass'].forEach(id=>$(id).addEventListener('input',()=>{const v=Number($(id).value);const labels={volume:Math.round(v*100)+'%',preamp:v+' dB',compress:Math.round(v*100)+'%',lowpass:Math.round(v/100)/10+' kHz',highpass:v+' Hz'};$(id+'Val').textContent=labels[id];update()}));
-$('reset').onclick=()=>{[...bandsEl.querySelectorAll('input')].forEach(i=>{i.value=0;i.dispatchEvent(new Event('input'))});$('preamp').value=0;$('preamp').dispatchEvent(new Event('input'));$('preset').value='flat'};
-$('preset').onchange=()=>{const maps={flat:()=>0,bass:(f)=>f<160?5:f<400?2:0,vocal:f=>f>=400&&f<=4000?3:0,treble:f=>f>4000?5:0,loud:f=>f<100?4:f>5000?3:0};const fn=maps[$('preset').value];[...bandsEl.children].forEach((el,i)=>{let input=el.querySelector('input');input.value=fn(freqs[i]);input.dispatchEvent(new Event('input'))});update()};
+'use strict';
+const $=id=>document.getElementById(id),freqs=[20,25,31.5,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3150,4000,5000,6300,8000,10000,12500,16000,18000,20000],bandsEl=$('bands'),filters=[];
+let ctx=null,source=null,pre=null,comp=null,hp=null,lp=null,master=null,analyser=null,active=false,raf=0,objUrl=null;
+function setup(){if(ctx)return;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('Gunakan Chrome atau Edge terbaru.');ctx=new AC();source=ctx.createMediaElementSource($('player'));pre=ctx.createGain();hp=ctx.createBiquadFilter();hp.type='highpass';lp=ctx.createBiquadFilter();lp.type='lowpass';comp=ctx.createDynamicsCompressor();master=ctx.createGain();analyser=ctx.createAnalyser();analyser.fftSize=512;analyser.smoothingTimeConstant=.8;freqs.forEach(f=>{const n=ctx.createBiquadFilter();n.type='peaking';n.frequency.value=f;n.Q.value=1.15;filters.push(n)});let n=source;[pre,hp,...filters,lp,comp,master,analyser,ctx.destination].forEach(x=>{n.connect(x);n=x});apply()}
+function apply(){if(!ctx)return;const t=ctx.currentTime,on=active;pre.gain.setTargetAtTime(on?10**(Number($('preamp').value)/20):1,t,.03);hp.frequency.setTargetAtTime(on?Number($('highpass').value):20,t,.03);lp.frequency.setTargetAtTime(on?Number($('lowpass').value):20000,t,.03);comp.threshold.setTargetAtTime(-18,t,.03);comp.ratio.setTargetAtTime(on?1+Number($('compress').value)*9:1,t,.03);master.gain.setTargetAtTime(Number($('volume').value),t,.03);filters.forEach((f,i)=>f.gain.setTargetAtTime(on?Number(bandsEl.children[i].querySelector('input').value):0,t,.03))}
+function draw(data){const c=$('visualizer'),r=c.getBoundingClientRect(),d=window.devicePixelRatio||1,w=Math.max(1,Math.floor(r.width*d)),h=Math.max(1,Math.floor(r.height*d));if(c.width!==w||c.height!==h){c.width=w;c.height=h}const g=c.getContext('2d');g.clearRect(0,0,w,h);for(let x=0;x<48;x++){const v=data?data[Math.min(data.length-1,Math.floor(x*data.length/48))]/255:0,lit=Math.round(v*8);for(let y=0;y<8;y++){g.beginPath();g.arc((x+1)*w/49,h-(y+1)*h/9,(1.8+v*2)*d,0,Math.PI*2);g.fillStyle=y>=8-lit?(x%3?'#39e58c':'#48d9d1'):'#315342';g.globalAlpha=y>=8-lit?.95:.28;g.fill()}}g.globalAlpha=1}
+function animate(){if(!analyser||$('player').paused){raf=0;return}const a=new Uint8Array(analyser.frequencyBinCount);analyser.getByteFrequencyData(a);const v=Math.min(100,a.reduce((x,y)=>x+y,0)/a.length/1.5);$('meterL').style.height=v+'%';$('meterR').style.height=Math.max(4,v*.94)+'%';draw(a);raf=requestAnimationFrame(animate)}
+function labels(){const v=Number($('volume').value),p=Number($('preamp').value),c=Number($('compress').value),l=Number($('lowpass').value),h=Number($('highpass').value);$('volumeVal').textContent=Math.round(v*100)+'%';$('preampVal').textContent=p+' dB';$('compressVal').textContent=Math.round(c*100)+'%';$('lowpassVal').textContent=(l/1000).toFixed(l%1000?1:0)+' kHz';$('highpassVal').textContent=h+' Hz'}
+freqs.forEach(f=>{const el=document.createElement('div');el.className='band';el.innerHTML='<b>'+(f>=1000?f/1000+'k':f)+'</b><input aria-label="EQ '+f+' Hz" type="range" min="-12" max="12" step=".5" value="0"><output>0.0</output>';const i=el.querySelector('input');i.oninput=()=>{el.querySelector('output').textContent=Number(i.value).toFixed(1);apply()};bandsEl.append(el)});
+$('audioFile').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(!file.type.startsWith('audio/'))throw Error('Pilih file audio.');if(objUrl)URL.revokeObjectURL(objUrl);objUrl=URL.createObjectURL(file);$('player').src=objUrl;$('player').load();$('filename').textContent=file.name+' — tekan PUTAR.';setup();if(ctx.state==='suspended')await ctx.resume();$('status').textContent='● FILE SIAP'}catch(err){$('status').textContent='● ERROR';$('filename').textContent=err.message}};
+$('player').onplay=async()=>{try{setup();if(ctx.state==='suspended')await ctx.resume();apply();if(!raf)animate();$('status').textContent='● AUDIO DIPUTAR'}catch(e){$('status').textContent='● ERROR';$('filename').textContent=e.message}};
+$('player').onpause=()=>{if(raf)cancelAnimationFrame(raf);raf=0;draw(null);$('meterL').style.height='4%';$('meterR').style.height='4%';$('status').textContent='● DIJEDA'};
+$('player').onended=()=>$('status').textContent='● SELESAI';
+$('power').onclick=()=>{active=!active;$('power').textContent='EFEK: '+(active?'ON':'OFF');$('power').classList.toggle('active',active);apply();$('status').textContent=active?'● EQ AKTIF':'● EQ NONAKTIF'};
+['volume','preamp','compress','lowpass','highpass'].forEach(id=>$(id).oninput=()=>{labels();apply()});
+$('reset').onclick=()=>{bandsEl.querySelectorAll('input').forEach(i=>{i.value=0;i.dispatchEvent(new Event('input'))});$('preamp').value=0;$('compress').value=.25;$('lowpass').value=20000;$('highpass').value=20;$('volume').value=1;$('preset').value='flat';labels();apply()};
+$('preset').onchange=()=>{const map={flat:f=>0,bass:f=>f<160?5:f<400?2:0,vocal:f=>f>=400&&f<=4000?3:0,treble:f=>f>=4000?5:0,loud:f=>f<100?4:f>=5000?3:0};bandsEl.querySelectorAll('input').forEach((i,n)=>{i.value=map[$('preset').value](freqs[n]);i.dispatchEvent(new Event('input'))});apply()};
+function getYouTubeId(raw){try{if(/^[\w-]{11}$/.test(raw.trim()))return raw.trim();const u=new URL(raw.trim());if(u.hostname==='youtu.be')return u.pathname.split('/').filter(Boolean)[0]||null;if(!u.hostname.endsWith('youtube.com'))return null;if(u.pathname==='/watch')return u.searchParams.get('v');const p=u.pathname.split('/').filter(Boolean);return ['embed','shorts','live'].includes(p[0])?p[1]:null}catch(e){return null}}
+function loadYouTube(){const raw=$('youtubeUrl').value.trim(),id=getYouTubeId(raw);if(id&&/^[\w-]{11}$/.test(id)){$('youtubeFrame').innerHTML='<iframe title="YouTube player" src="https://www.youtube-nocookie.com/embed/'+id+'?enablejsapi=1&playsinline=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';$('ytStatus').textContent='Video dimuat. Gunakan tombol pada pemutar.'}else $('ytStatus').textContent=raw?'Masukkan URL video YouTube agar dapat diputar di panel. Pencarian judul memerlukan API YouTube.':'Masukkan URL video YouTube.'}
+function ytCmd(cmd){const f=$('youtubeFrame').querySelector('iframe');if(!f){$('ytStatus').textContent='Muat video terlebih dahulu.';return}f.contentWindow.postMessage(JSON.stringify({event:'command',func:cmd,args:[]}),'*')}
+$('loadYoutube').onclick=loadYouTube;$('youtubeUrl').onkeydown=e=>{if(e.key==='Enter')loadYouTube()};$('playYoutube').onclick=()=>ytCmd('playVideo');$('pauseYoutube').onclick=()=>ytCmd('pauseVideo');$('ytBack').onclick=()=>{$('youtubeFrame').innerHTML='';$('ytStatus').textContent='Pemutar dikosongkan.'};$('ytHome').onclick=()=>$('youtubeUrl').focus();
+window.onresize=()=>draw(null);labels();draw(null);
 </script></body></html>
 <!-- deploy refresh 2026-12-29 -->
